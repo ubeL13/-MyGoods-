@@ -36,7 +36,7 @@ public class ProductFilter
     public bool? IsActive { get; set; }
 
     /// <summary>
-    /// Поле сортировки: name, price, stock, createdAt.
+    /// Поле сортировки: name, price, stock (доступный остаток: на складе минус резерв), createdAt.
     /// </summary>
     public string SortBy { get; set; } = "name";
 
