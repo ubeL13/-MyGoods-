@@ -13,6 +13,7 @@ namespace MyGoods.Dto.Orders;
 /// <param name="TotalAmount">Сумма заказа</param>
 /// <param name="CreatedAt">Дата создания (UTC)</param>
 /// <param name="UpdatedAt">Дата изменения (UTC)</param>
+/// <param name="ShippedAt">Дата отправки со склада (UTC), пусто — ещё не отправлен</param>
 /// <param name="Items">Позиции заказа</param>
 public record OrderDto(
     Guid Id,
@@ -25,6 +26,7 @@ public record OrderDto(
     decimal TotalAmount,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
+    DateTime? ShippedAt,
     List<OrderItemDto> Items);
 
 /// <summary>

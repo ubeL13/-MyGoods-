@@ -173,6 +173,24 @@ public class OrderServiceTests
     }
 
     /// <summary>
+    /// При отправке запоминается дата отправки, доставка её не меняет.
+    /// </summary>
+    [Fact]
+    public async Task Ship_SetsShippedAt_DeliveryKeepsIt()
+    {
+        var order = await _service.Create(ForAnna(Item(_phone, 1)));
+        await _service.ChangeStatus(order.Id, To("Confirmed"));
+        await _service.ChangeStatus(order.Id, To("Assembled"));
+        Assert.Null(_orders.Orders.Single().ShippedAt);
+
+        var shipped = await _service.ChangeStatus(order.Id, To("Shipped"));
+        var delivered = await _service.ChangeStatus(order.Id, To("Delivered"));
+
+        Assert.NotNull(shipped.ShippedAt);
+        Assert.Equal(shipped.ShippedAt, delivered.ShippedAt);
+    }
+
+    /// <summary>
     /// Запрещённые переходы: перескок, назад, тот же статус — ConflictException.
     /// </summary>
     [Theory]
