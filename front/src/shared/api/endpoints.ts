@@ -32,6 +32,9 @@ export const API_ENDPOINTS = {
     list: v1('/write-offs'),
     byId: (writeOffId: string) => v1(`/write-offs/${writeOffId}`),
   },
+  analytics: {
+    movements: v1('/analytics/warehouse/movements'),
+  },
   customers: {
     list: v1('/customers'),
     byId: (customerId: string) => v1(`/customers/${customerId}`),

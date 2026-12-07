@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 
 import {
+  AnalyticsPageLazy,
   CategoriesPageLazy,
   CustomerDetailPageLazy,
   CustomersPageLazy,
@@ -116,6 +117,14 @@ export const router = createBrowserRouter([
             element: (
               <PageSuspense>
                 <WriteOffsPageLazy />
+              </PageSuspense>
+            ),
+          },
+          {
+            path: ROUTE_SEGMENTS.analytics,
+            element: (
+              <PageSuspense>
+                <AnalyticsPageLazy />
               </PageSuspense>
             ),
           },
