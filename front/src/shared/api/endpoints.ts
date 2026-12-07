@@ -32,6 +32,14 @@ export const API_ENDPOINTS = {
     list: v1('/write-offs'),
     byId: (writeOffId: string) => v1(`/write-offs/${writeOffId}`),
   },
+  inventories: {
+    list: v1('/inventories'),
+    byId: (inventoryId: string) => v1(`/inventories/${inventoryId}`),
+    items: (inventoryId: string) => v1(`/inventories/${inventoryId}/items`),
+    complete: (inventoryId: string) =>
+      v1(`/inventories/${inventoryId}/complete`),
+    cancel: (inventoryId: string) => v1(`/inventories/${inventoryId}/cancel`),
+  },
   customers: {
     list: v1('/customers'),
     byId: (customerId: string) => v1(`/customers/${customerId}`),
