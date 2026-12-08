@@ -6,7 +6,7 @@ import type { TAuthResponseDto, TLoginRequestDto } from './auth.dto'
 
 export function mapLoginValues(values: TLoginValues): TLoginRequestDto {
   return {
-    email: values.email.trim().toLowerCase(),
+    login: values.login.trim(),
     password: values.password,
   }
 }
@@ -24,7 +24,7 @@ export function mapAuthResponseDto(dto: TAuthResponseDto): TAuthResult {
     accessTokenExpiresAt: expiresAt,
     user: {
       id: dto.user.id,
-      email: dto.user.email,
+      login: dto.user.login,
       fullName: dto.user.fullName,
       role: dto.user.role,
     },

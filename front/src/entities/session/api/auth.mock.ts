@@ -6,9 +6,9 @@ import type { TAuthResponseDto, TLoginRequestDto, TUserDto } from './auth.dto'
  * Мок входа (16.5) до появления бэкенда 16.2–16.3.
  *
  * Тестовые учётки (только для мока, в настоящей базе их нет):
- *   admin@mygoods.local       / Admin-2026!       — администратор
- *   manager@mygoods.local     / Manager-2026!     — менеджер
- *   storekeeper@mygoods.local / Storekeeper-2026! — кладовщик
+ *   admin       / Admin-2026!       — администратор
+ *   manager     / Manager-2026!     — менеджер
+ *   storekeeper / Storekeeper-2026! — кладовщик
  *
  * Настоящий бэкенд кладёт refresh-токен в httpOnly-cookie, которую JS не видит.
  * Мок так не умеет, поэтому хранит «cookie» в localStorage. Это допустимо
@@ -26,21 +26,21 @@ type TMockAccount = TUserDto & { password: string }
 const ACCOUNTS: TMockAccount[] = [
   {
     id: '16160000-0000-0000-0000-000000000001',
-    email: 'admin@mygoods.local',
+    login: 'admin',
     fullName: 'Анна Администратор',
     role: 'Admin',
     password: 'Admin-2026!',
   },
   {
     id: '16160000-0000-0000-0000-000000000002',
-    email: 'manager@mygoods.local',
+    login: 'manager',
     fullName: 'Максим Менеджер',
     role: 'Manager',
     password: 'Manager-2026!',
   },
   {
     id: '16160000-0000-0000-0000-000000000003',
-    email: 'storekeeper@mygoods.local',
+    login: 'storekeeper',
     fullName: 'Кира Кладовщик',
     role: 'Storekeeper',
     password: 'Storekeeper-2026!',
@@ -120,7 +120,7 @@ function issueTokens(account: TMockAccount): TAuthResponseDto {
     accessTokenExpiresAt: new Date(now + ACCESS_TOKEN_TTL_MS).toISOString(),
     user: {
       id: account.id,
-      email: account.email,
+      login: account.login,
       fullName: account.fullName,
       role: account.role,
     },
@@ -129,14 +129,16 @@ function issueTokens(account: TMockAccount): TAuthResponseDto {
 
 export function loginMock(body: TLoginRequestDto): Promise<TAuthResponseDto> {
   return withDelay(() => {
-    if (!body.email || !body.password) {
+    if (!body.login || !body.password) {
       throw mockApiError(400, 'One or more validation errors occurred.', {
-        ...(body.email ? {} : { email: ['Укажите почту.'] }),
+        ...(body.login ? {} : { login: ['Укажите логин.'] }),
         ...(body.password ? {} : { password: ['Укажите пароль.'] }),
       })
     }
 
-    const attempts = failedAttempts.get(body.email)
+    // Логин сравниваем без учёта регистра, как бэкенд
+    const loginKey = body.login.toLowerCase()
+    const attempts = failedAttempts.get(loginKey)
     if (attempts && attempts.lockedUntil > Date.now()) {
       throw mockApiError(
         429,
@@ -144,18 +146,20 @@ export function loginMock(body: TLoginRequestDto): Promise<TAuthResponseDto> {
       )
     }
 
-    const account = ACCOUNTS.find((item) => item.email === body.email)
+    const account = ACCOUNTS.find(
+      (item) => item.login.toLowerCase() === loginKey,
+    )
     if (!account || account.password !== body.password) {
       const count = (attempts?.count ?? 0) + 1
-      failedAttempts.set(body.email, {
+      failedAttempts.set(loginKey, {
         count: count >= MAX_FAILED_ATTEMPTS ? 0 : count,
         lockedUntil: count >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCKOUT_MS : 0,
       })
-      // Одинаковый ответ для неизвестной почты и неверного пароля
-      throw mockApiError(401, 'Неверная почта или пароль.')
+      // Одинаковый ответ для неизвестного логина и неверного пароля
+      throw mockApiError(401, 'Неверный логин или пароль.')
     }
 
-    failedAttempts.delete(body.email)
+    failedAttempts.delete(loginKey)
 
     return issueTokens(account)
   })

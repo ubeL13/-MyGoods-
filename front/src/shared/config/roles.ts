@@ -28,13 +28,13 @@ export const STAFF_ROLES = [
   USER_ROLE.storekeeper,
 ] as const satisfies readonly TUserRole[]
 
-/** Каталог, оформление заказов и поставок, покупатели: администратор и менеджер */
+/** Каталог, оформление заказов, покупатели: администратор и менеджер */
 export const MANAGEMENT_ROLES = [
   USER_ROLE.admin,
   USER_ROLE.manager,
 ] as const satisfies readonly TUserRole[]
 
-/** Работа склада (списания, инвентаризация): администратор и кладовщик */
+/** Работа склада (поставки, списания, инвентаризация): администратор и кладовщик */
 export const WAREHOUSE_ROLES = [
   USER_ROLE.admin,
   USER_ROLE.storekeeper,

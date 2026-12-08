@@ -47,7 +47,7 @@ export function LoginPage() {
       })
     } catch (loginError) {
       setError(getApiErrorMessage(loginError))
-      // Пароль после ошибки стираем, почту оставляем
+      // Пароль после ошибки стираем, логин оставляем
       form.setFieldValue('password', '')
       setIsSubmitting(false)
     }
@@ -78,18 +78,18 @@ export function LoginPage() {
           onFinish={handleSubmit}
         >
           <Form.Item
-            label="Почта"
-            name="email"
+            label="Логин"
+            name="login"
             rules={[
-              { required: true, message: 'Укажите почту' },
-              { type: 'email', message: 'Неверный формат почты' },
+              { required: true, whitespace: true, message: 'Укажите логин' },
             ]}
           >
             <Input
-              type="email"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               autoFocus
-              maxLength={254}
+              maxLength={64}
             />
           </Form.Item>
 

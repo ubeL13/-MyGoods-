@@ -27,9 +27,13 @@ export const ROUTE_ACCESS = {
   warehouse: STAFF_ROLES,
   supplies: STAFF_ROLES,
   supplyDetail: STAFF_ROLES,
-  supplyCreate: MANAGEMENT_ROLES,
+  supplyCreate: WAREHOUSE_ROLES,
   suppliers: ADMIN_ROLES,
   writeOffs: WAREHOUSE_ROLES,
+  writeOffDetail: WAREHOUSE_ROLES,
+  inventories: WAREHOUSE_ROLES,
+  analytics: ADMIN_ROLES,
+  employees: ADMIN_ROLES,
 } as const satisfies Record<string, readonly TUserRole[]>
 
 /** Действия внутри страниц, которые доступны не всем, кто видит страницу */
@@ -37,7 +41,9 @@ export const ACTION_ACCESS = {
   /** Принять поставку на склад */
   supplyReceive: WAREHOUSE_ROLES,
   /** Отменить поставку */
-  supplyCancel: MANAGEMENT_ROLES,
+  supplyCancel: WAREHOUSE_ROLES,
+  /** Одобрить или отклонить заявку на списание */
+  writeOffReview: ADMIN_ROLES,
 } as const satisfies Record<string, readonly TUserRole[]>
 
 const HOME_BY_ROLE: Record<TUserRole, string> = {

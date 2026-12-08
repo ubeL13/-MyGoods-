@@ -1,13 +1,13 @@
 // Контракт /api/v1/auth/* (16.2–16.3). Подробно: Контракт_API_вход_и_роли.md
 
 export type TLoginRequestDto = {
-  email: string
+  login: string
   password: string
 }
 
 export type TUserDto = {
   id: string
-  email: string
+  login: string
   fullName: string
   role: string
 }

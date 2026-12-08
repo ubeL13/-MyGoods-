@@ -2,7 +2,7 @@ import type { TUserRole } from '@/shared/config/roles'
 
 export type TSessionUser = {
   id: string
-  email: string
+  login: string
   fullName: string
   role: TUserRole
 }
@@ -16,7 +16,7 @@ export type TAuthResult = {
 }
 
 export type TLoginValues = {
-  email: string
+  login: string
   password: string
 }
 

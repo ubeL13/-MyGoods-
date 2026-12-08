@@ -9,16 +9,17 @@ import type { TAuthResult, TSessionState } from './session.types'
  * страницы сессия восстанавливается через refresh-cookie (см. sessionActions).
  */
 
-type TStoreState = TSessionState & {
-  accessToken?: string
-  accessTokenExpiresAt?: number
-}
+type TAccessToken = { token: string; expiresAt: number }
 
-let state: TStoreState = { status: 'loading' }
+/** То, что видят компоненты: статус и пользователь, без токена */
+let state: TSessionState = { status: 'loading' }
+/** Токен хранится отдельно и наружу отдаётся только через getAccessToken */
+let accessToken: TAccessToken | undefined
 const listeners = new Set<() => void>()
 
-function emit(next: TStoreState) {
+function emit(next: TSessionState, nextToken?: TAccessToken) {
   state = next
+  accessToken = nextToken
   listeners.forEach((listener) => listener())
 }
 
@@ -32,23 +33,15 @@ export function getSessionState(): TSessionState {
   return state
 }
 
-export function getAccessToken():
-  | { token: string; expiresAt: number }
-  | undefined {
-  if (!state.accessToken || state.accessTokenExpiresAt === undefined) {
-    return undefined
-  }
-
-  return { token: state.accessToken, expiresAt: state.accessTokenExpiresAt }
+export function getAccessToken(): TAccessToken | undefined {
+  return accessToken
 }
 
 export function applyAuthResult(result: TAuthResult) {
-  emit({
-    status: 'authenticated',
-    user: result.user,
-    accessToken: result.accessToken,
-    accessTokenExpiresAt: result.accessTokenExpiresAt,
-  })
+  emit(
+    { status: 'authenticated', user: result.user },
+    { token: result.accessToken, expiresAt: result.accessTokenExpiresAt },
+  )
 }
 
 export function resetSession() {
