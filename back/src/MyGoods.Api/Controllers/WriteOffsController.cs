@@ -33,4 +33,29 @@ public class WriteOffsController(IWriteOffService writeOffService) : ControllerB
         var writeOff = await writeOffService.Create(dto);
         return CreatedAtAction(nameof(GetById), new { id = writeOff.Id }, writeOff);
     }
+
+    /// <summary>
+    /// Одобряет заявку: товар списывается со склада, если доступного хватает
+    /// (зарезервированный под заказы списать нельзя). Уже рассмотренная или не хватает товара — 409.
+    /// </summary>
+    /// <param name="id">Идентификатор заявки</param>
+    [HttpPost("{id:guid}/approve")]
+    [ProducesResponseType<WriteOffDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<WriteOffDto>> Approve(Guid id) =>
+        Ok(await writeOffService.Approve(id));
+
+    /// <summary>
+    /// Отклоняет заявку с причиной, которую увидит кладовщик. Остаток не меняется. Уже рассмотренная — 409.
+    /// </summary>
+    /// <param name="id">Идентификатор заявки</param>
+    /// <param name="dto">Причина отклонения, например {"reason": "Брак не подтвердился"}</param>
+    [HttpPost("{id:guid}/reject")]
+    [ProducesResponseType<WriteOffDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<WriteOffDto>> Reject(Guid id, WriteOffRejectDto dto) =>
+        Ok(await writeOffService.Reject(id, dto));
 }
