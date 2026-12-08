@@ -1,9 +1,12 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
+import { HomeRedirect, RequireAuth, RequireRole } from '@/app/router/guards'
 import {
   CategoriesPageLazy,
   CustomerDetailPageLazy,
   CustomersPageLazy,
+  LoginPageLazy,
   NotFoundPageLazy,
   OrderCreatePageLazy,
   OrderDetailPageLazy,
@@ -22,12 +25,29 @@ import {
 import { PageSuspense } from '@/app/router/PageSuspense'
 import { AdminLayout } from '@/app/ui/AdminLayout'
 import { Layout } from '@/app/ui/Layout'
+import { ROUTE_ACCESS } from '@/shared/config/access'
+import type { TUserRole } from '@/shared/config/roles'
 import {
   ADMIN_ROUTE_PREFIX,
-  APP_ROUTES,
   ROUTE_ROOT,
   ROUTE_SEGMENTS,
 } from '@/shared/config/routes'
+
+/** Страница админки: ленивая загрузка + проверка роли */
+function adminPage(
+  path: string,
+  page: ReactNode,
+  allowedRoles: readonly TUserRole[],
+): RouteObject {
+  return {
+    path,
+    element: (
+      <RequireRole allowedRoles={allowedRoles}>
+        <PageSuspense>{page}</PageSuspense>
+      </RequireRole>
+    ),
+  }
+}
 
 export const router = createBrowserRouter([
   {
@@ -35,145 +55,109 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       {
-        index: true,
-        // Пока нет авторизации (US-16), сразу открываем каталог
-        element: <Navigate to={APP_ROUTES.products} replace />,
+        path: ROUTE_SEGMENTS.login,
+        element: (
+          <PageSuspense>
+            <LoginPageLazy />
+          </PageSuspense>
+        ),
       },
       {
-        path: ADMIN_ROUTE_PREFIX,
-        element: <AdminLayout />,
+        element: <RequireAuth />,
         children: [
           {
             index: true,
-            element: <Navigate to={APP_ROUTES.products} replace />,
+            element: <HomeRedirect />,
           },
           {
-            path: ROUTE_SEGMENTS.products,
-            element: (
-              <PageSuspense>
-                <ProductsPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.productDetail,
-            element: (
-              <PageSuspense>
-                <ProductDetailPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.productCreate,
-            element: (
-              <PageSuspense>
-                <ProductCreatePageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.productEdit,
-            element: (
-              <PageSuspense>
-                <ProductEditPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.categories,
-            element: (
-              <PageSuspense>
-                <CategoriesPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.supplies,
-            element: (
-              <PageSuspense>
-                <SuppliesPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.supplyCreate,
-            element: (
-              <PageSuspense>
-                <SupplyCreatePageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.supplyDetail,
-            element: (
-              <PageSuspense>
-                <SupplyDetailPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.writeOffs,
-            element: (
-              <PageSuspense>
-                <WriteOffsPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.suppliers,
-            element: (
-              <PageSuspense>
-                <SuppliersPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.warehouse,
-            element: (
-              <PageSuspense>
-                <WarehousePageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.customers,
-            element: (
-              <PageSuspense>
-                <CustomersPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.customerDetail,
-            element: (
-              <PageSuspense>
-                <CustomerDetailPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.orders,
-            element: (
-              <PageSuspense>
-                <OrdersPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.orderDetail,
-            element: (
-              <PageSuspense>
-                <OrderDetailPageLazy />
-              </PageSuspense>
-            ),
-          },
-          {
-            path: ROUTE_SEGMENTS.orderCreate,
-            element: (
-              <PageSuspense>
-                <OrderCreatePageLazy />
-              </PageSuspense>
-            ),
+            path: ADMIN_ROUTE_PREFIX,
+            element: <AdminLayout />,
+            children: [
+              {
+                index: true,
+                element: <HomeRedirect />,
+              },
+              adminPage(
+                ROUTE_SEGMENTS.products,
+                <ProductsPageLazy />,
+                ROUTE_ACCESS.products,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.productDetail,
+                <ProductDetailPageLazy />,
+                ROUTE_ACCESS.productDetail,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.productCreate,
+                <ProductCreatePageLazy />,
+                ROUTE_ACCESS.productCreate,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.productEdit,
+                <ProductEditPageLazy />,
+                ROUTE_ACCESS.productEdit,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.categories,
+                <CategoriesPageLazy />,
+                ROUTE_ACCESS.categories,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.supplies,
+                <SuppliesPageLazy />,
+                ROUTE_ACCESS.supplies,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.supplyCreate,
+                <SupplyCreatePageLazy />,
+                ROUTE_ACCESS.supplyCreate,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.supplyDetail,
+                <SupplyDetailPageLazy />,
+                ROUTE_ACCESS.supplyDetail,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.writeOffs,
+                <WriteOffsPageLazy />,
+                ROUTE_ACCESS.writeOffs,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.suppliers,
+                <SuppliersPageLazy />,
+                ROUTE_ACCESS.suppliers,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.warehouse,
+                <WarehousePageLazy />,
+                ROUTE_ACCESS.warehouse,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.customers,
+                <CustomersPageLazy />,
+                ROUTE_ACCESS.customers,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.customerDetail,
+                <CustomerDetailPageLazy />,
+                ROUTE_ACCESS.customerDetail,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.orders,
+                <OrdersPageLazy />,
+                ROUTE_ACCESS.orders,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.orderDetail,
+                <OrderDetailPageLazy />,
+                ROUTE_ACCESS.orderDetail,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.orderCreate,
+                <OrderCreatePageLazy />,
+                ROUTE_ACCESS.orderCreate,
+              ),
+            ],
           },
         ],
       },

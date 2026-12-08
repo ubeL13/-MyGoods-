@@ -13,7 +13,9 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { StockStatusTag, useProductDetail } from '@/entities/product'
+import { useHasRole } from '@/entities/session'
 import { ToggleProductActiveButton } from '@/features/product-toggle-active'
+import { ROUTE_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatDateTime, formatPrice } from '@/shared/lib'
 
@@ -22,6 +24,7 @@ import styles from './productDetailPage.module.css'
 export function ProductDetailPage() {
   const { productId = '' } = useParams<{ productId: string }>()
   const navigate = useNavigate()
+  const canEdit = useHasRole(ROUTE_ACCESS.productEdit)
   const { product, isLoading, error, isNotFound, replaceProduct } =
     useProductDetail(productId)
 
@@ -65,16 +68,20 @@ export function ProductDetailPage() {
               {product.name}
             </Typography.Title>
             {!product.isActive && <Tag>Снят с продажи</Tag>}
-            <Button
-              onClick={() => navigate(APP_ROUTES.productEdit(product.id))}
-            >
-              Редактировать
-            </Button>
-            <ToggleProductActiveButton
-              productId={product.id}
-              isActive={product.isActive}
-              onChange={replaceProduct}
-            />
+            {canEdit && (
+              <>
+                <Button
+                  onClick={() => navigate(APP_ROUTES.productEdit(product.id))}
+                >
+                  Редактировать
+                </Button>
+                <ToggleProductActiveButton
+                  productId={product.id}
+                  isActive={product.isActive}
+                  onChange={replaceProduct}
+                />
+              </>
+            )}
           </Flex>
 
           <Card

@@ -9,6 +9,8 @@ import {
   type TOrderListItem,
   type TOrderStatus,
 } from '@/entities/order'
+import { useHasRole } from '@/entities/session'
+import { ROUTE_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatDateTime, formatPhone, formatPrice } from '@/shared/lib'
 
@@ -78,6 +80,7 @@ const columns: TableColumnsType<TOrderListItem> = [
 
 export function OrdersPage() {
   const navigate = useNavigate()
+  const canCreate = useHasRole(ROUTE_ACCESS.orderCreate)
   const {
     orders,
     totalCount,
@@ -113,9 +116,14 @@ export function OrdersPage() {
         <Typography.Title level={2} className={styles['orders-page__title']}>
           Заказы
         </Typography.Title>
-        <Button type="primary" onClick={() => navigate(APP_ROUTES.orderCreate)}>
-          Новый заказ
-        </Button>
+        {canCreate && (
+          <Button
+            type="primary"
+            onClick={() => navigate(APP_ROUTES.orderCreate)}
+          >
+            Новый заказ
+          </Button>
+        )}
       </Flex>
 
       <Tabs

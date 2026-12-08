@@ -17,7 +17,9 @@ import {
   type TOrderItem,
   useOrderDetail,
 } from '@/entities/order'
+import { useHasRole } from '@/entities/session'
 import { OrderStatusActions } from '@/features/order-change-status'
+import { ROUTE_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatDateTime, formatPhone, formatPrice } from '@/shared/lib'
 
@@ -62,6 +64,7 @@ const columns: TableColumnsType<TOrderItem> = [
 export function OrderDetailPage() {
   const { orderId = '' } = useParams<{ orderId: string }>()
   const navigate = useNavigate()
+  const canOpenCustomer = useHasRole(ROUTE_ACCESS.customerDetail)
   const { order, isLoading, error, isNotFound, replaceOrder } =
     useOrderDetail(orderId)
 
@@ -120,10 +123,12 @@ export function OrderDetailPage() {
                 {
                   key: 'customer',
                   label: 'Покупатель',
-                  children: (
+                  children: canOpenCustomer ? (
                     <Link to={APP_ROUTES.customerDetail(order.customerId)}>
                       {order.customerName}
                     </Link>
+                  ) : (
+                    order.customerName
                   ),
                 },
                 {

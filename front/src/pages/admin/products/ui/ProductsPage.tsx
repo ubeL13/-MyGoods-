@@ -3,7 +3,9 @@ import { Alert, Button, Flex, Table, Tag, Typography } from 'antd'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { StockStatusTag, type TProductListItem } from '@/entities/product'
+import { useHasRole } from '@/entities/session'
 import { CatalogFilters } from '@/features/catalog-filters'
+import { ROUTE_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatPrice } from '@/shared/lib'
 
@@ -68,6 +70,7 @@ const columns: TableColumnsType<TProductListItem> = [
 
 export function ProductsPage() {
   const navigate = useNavigate()
+  const canCreate = useHasRole(ROUTE_ACCESS.productCreate)
   const {
     products,
     totalCount,
@@ -92,12 +95,14 @@ export function ProductsPage() {
         <Typography.Title level={2} className={styles['products-page__title']}>
           Каталог товаров
         </Typography.Title>
-        <Button
-          type="primary"
-          onClick={() => navigate(APP_ROUTES.productCreate)}
-        >
-          Добавить товар
-        </Button>
+        {canCreate && (
+          <Button
+            type="primary"
+            onClick={() => navigate(APP_ROUTES.productCreate)}
+          >
+            Добавить товар
+          </Button>
+        )}
       </Flex>
 
       <CatalogFilters value={filters} onChange={changeFilters} />

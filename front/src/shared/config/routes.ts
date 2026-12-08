@@ -4,6 +4,7 @@ export const ADMIN_ROUTE_PREFIX = 'admin' as const
 
 export const APP_ROUTES = {
   home: '/',
+  login: '/login',
   products: `${ADMIN}/products`,
   productDetail: (productId: string | number) =>
     `${ADMIN}/products/${productId}`,
@@ -25,6 +26,7 @@ export const APP_ROUTES = {
 } as const
 
 export const ROUTE_SEGMENTS = {
+  login: 'login',
   products: 'products',
   productDetail: 'products/:productId',
   productCreate: 'products/create',
