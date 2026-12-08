@@ -42,4 +42,24 @@ public class WriteOff
 
     /// <summary>Причина отклонения заявки (заполняется, если статус Rejected).</summary>
     public string? RejectionReason { get; set; }
+
+    /// <summary>
+    /// Одобряет заявку и запоминает дату рассмотрения.
+    /// </summary>
+    public void Approve()
+    {
+        Status = WriteOffStatus.Approved;
+        ReviewedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Отклоняет заявку с причиной и запоминает дату рассмотрения.
+    /// </summary>
+    /// <param name="reason">Причина отклонения</param>
+    public void Reject(string reason)
+    {
+        Status = WriteOffStatus.Rejected;
+        RejectionReason = reason;
+        ReviewedAt = DateTime.UtcNow;
+    }
 }
