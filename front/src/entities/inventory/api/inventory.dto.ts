@@ -47,6 +47,8 @@ export type TInventoriesQueryDto = {
 }
 
 export type TInventoryStartDto = {
+  /** Считаем товары этой категории и всех её подкатегорий */
+  categoryId: string
   createdBy: string
   comment: string | null
 }

@@ -123,10 +123,42 @@ type TProductPageDto = {
     id: string
     sku: string
     name: string
+    categoryId: string
     isActive: boolean
     stock: { quantity: number; reserved: number } | null
   }[]
   meta: { totalPages: number }
+}
+
+type TCategoryNodeDto = { id: string; children: TCategoryNodeDto[] }
+
+/** id категории и всех её подкатегорий; undefined — категории нет */
+async function loadCategorySubtreeIds(
+  categoryId: string,
+): Promise<Set<string> | undefined> {
+  const { data } = await apiClient.get<TCategoryNodeDto[]>(
+    API_ENDPOINTS.categories.list,
+  )
+
+  const find = (nodes: TCategoryNodeDto[]): TCategoryNodeDto | undefined => {
+    for (const node of nodes) {
+      if (node.id === categoryId) return node
+      const found = find(node.children)
+      if (found) return found
+    }
+
+    return undefined
+  }
+  const collect = (node: TCategoryNodeDto, ids: Set<string>) => {
+    ids.add(node.id)
+    node.children.forEach((child) => collect(child, ids))
+
+    return ids
+  }
+
+  const root = find(data)
+
+  return root ? collect(root, new Set()) : undefined
 }
 
 async function loadAllProducts(): Promise<TProductPageDto['data']> {
@@ -176,7 +208,17 @@ export async function startInventoryMock(
     )
   }
 
-  const products = await loadAllProducts()
+  const categoryIds = await loadCategorySubtreeIds(dto.categoryId)
+  if (!categoryIds) {
+    throw mockApiError(400, 'Категория не найдена.')
+  }
+
+  const products = (await loadAllProducts()).filter(
+    (product) => product.isActive && categoryIds.has(product.categoryId),
+  )
+  if (products.length === 0) {
+    throw mockApiError(400, 'В этой категории нет товаров в продаже.')
+  }
 
   return withDelay(() => {
     const inventory: TInventoryDto = {
@@ -187,16 +229,14 @@ export async function startInventoryMock(
       createdBy: dto.createdBy,
       createdAt: new Date().toISOString(),
       completedAt: null,
-      items: products
-        .filter((product) => product.isActive)
-        .map((product) => ({
-          productId: product.id,
-          sku: product.sku,
-          productName: product.name,
-          expectedQuantity: product.stock?.quantity ?? 0,
-          reserved: product.stock?.reserved ?? 0,
-          countedQuantity: null,
-        })),
+      items: products.map((product) => ({
+        productId: product.id,
+        sku: product.sku,
+        productName: product.name,
+        expectedQuantity: product.stock?.quantity ?? 0,
+        reserved: product.stock?.reserved ?? 0,
+        countedQuantity: null,
+      })),
     }
     inventories = [inventory, ...inventories]
 

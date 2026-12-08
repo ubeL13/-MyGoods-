@@ -1,12 +1,18 @@
-import { Alert, Form, Input, Modal, Typography } from 'antd'
+import { Alert, Form, Input, Modal, TreeSelect, Typography } from 'antd'
 import { useState } from 'react'
 
+import {
+  buildCategoryTree,
+  toCategoryTreeSelectData,
+  useCategories,
+} from '@/entities/category'
 import { startInventory, type TInventory } from '@/entities/inventory'
 import { getApiErrorMessage } from '@/shared/lib'
 
 import styles from './startInventoryModal.module.css'
 
 type TStartInventoryFormValues = {
+  categoryId: string
   createdBy: string
   comment?: string
 }
@@ -23,6 +29,14 @@ export function StartInventoryModal({
   const [form] = Form.useForm<TStartInventoryFormValues>()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string>()
+  const {
+    categories,
+    isLoading: isCategoriesLoading,
+    error: categoriesError,
+  } = useCategories()
+  const categoryTreeData = toCategoryTreeSelectData(
+    buildCategoryTree(categories),
+  )
 
   const handleFinish = async (values: TStartInventoryFormValues) => {
     setIsSubmitting(true)
@@ -30,6 +44,7 @@ export function StartInventoryModal({
 
     try {
       const inventory = await startInventory({
+        categoryId: values.categoryId,
         createdBy: values.createdBy.trim(),
         comment: values.comment?.trim() || null,
       })
@@ -52,14 +67,15 @@ export function StartInventoryModal({
       onCancel={onCancel}
     >
       <Typography.Paragraph type="secondary">
-        В инвентаризацию попадут все товары в продаже с текущим остатком по
-        учёту. Остатки изменятся только после завершения.
+        В инвентаризацию попадут товары в продаже из выбранной категории и всех
+        её подкатегорий с текущим остатком по учёту. Остатки изменятся только
+        после завершения.
       </Typography.Paragraph>
 
-      {error && (
+      {(error ?? categoriesError) && (
         <Alert
           type="error"
-          message={error}
+          message={error ?? categoriesError}
           showIcon
           className={styles['start-inventory__error']}
         />
@@ -72,6 +88,24 @@ export function StartInventoryModal({
         onFinish={handleFinish}
         disabled={isSubmitting}
       >
+        <Form.Item<TStartInventoryFormValues>
+          label="Категория"
+          name="categoryId"
+          rules={[{ required: true, message: 'Выберите категорию' }]}
+        >
+          <TreeSelect
+            showSearch
+            treeNodeFilterProp="title"
+            treeDefaultExpandAll
+            loading={isCategoriesLoading}
+            treeData={categoryTreeData}
+            placeholder="Например, «Одежда» — с подкатегориями"
+            notFoundContent={
+              isCategoriesLoading ? 'Загрузка…' : 'Категорий пока нет'
+            }
+          />
+        </Form.Item>
+
         <Form.Item<TStartInventoryFormValues>
           label="Кто проводит"
           name="createdBy"
