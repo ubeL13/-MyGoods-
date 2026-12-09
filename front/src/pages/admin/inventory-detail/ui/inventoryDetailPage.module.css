@@ -1,0 +1,16 @@
+.inventory-detail__back {
+  display: inline-block;
+  margin-bottom: var(--spacing-md);
+}
+
+.inventory-detail__header {
+  margin-bottom: var(--spacing-md);
+}
+
+.inventory-detail__title {
+  margin: 0;
+}
+
+.inventory-detail__card {
+  margin-bottom: var(--spacing-md);
+}

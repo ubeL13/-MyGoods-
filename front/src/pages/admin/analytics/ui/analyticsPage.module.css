@@ -1,0 +1,43 @@
+.analytics-page {
+  /* Цвета серий: проверены на различимость, в том числе при дальтонизме */
+  --series-received: #257de0;
+  --series-shipped: #f47230;
+  --series-written-off: #00b894;
+}
+
+.analytics-page__title {
+  margin-top: 0;
+}
+
+.analytics-page__toolbar {
+  margin-bottom: var(--spacing-md);
+}
+
+.analytics-page__error {
+  margin-bottom: var(--spacing-md);
+}
+
+.analytics-page__tiles {
+  margin-bottom: var(--spacing-lg);
+}
+
+.analytics-page__tile-hint {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.analytics-page__section {
+  margin-bottom: var(--spacing-lg);
+}
+
+.analytics-page__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: var(--spacing-xs);
+}
+
+.analytics-page__row_out > td {
+  background: var(--color-danger-bg);
+}

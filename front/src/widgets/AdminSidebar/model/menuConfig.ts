@@ -80,6 +80,18 @@ export const ADMIN_MENU_GROUPS: TAdminMenuGroup[] = [
         path: APP_ROUTES.writeOffs,
         allowedRoles: ROUTE_ACCESS.writeOffs,
       },
+      {
+        key: 'inventories',
+        label: 'Инвентаризация',
+        path: APP_ROUTES.inventories,
+        allowedRoles: ROUTE_ACCESS.inventories,
+      },
+      {
+        key: 'analytics',
+        label: 'Аналитика',
+        path: APP_ROUTES.analytics,
+        allowedRoles: ROUTE_ACCESS.analytics,
+      },
     ],
   },
 ]

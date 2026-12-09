@@ -3,9 +3,12 @@ import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { HomeRedirect, RequireAuth, RequireRole } from '@/app/router/guards'
 import {
+  AnalyticsPageLazy,
   CategoriesPageLazy,
   CustomerDetailPageLazy,
   CustomersPageLazy,
+  InventoriesPageLazy,
+  InventoryDetailPageLazy,
   LoginPageLazy,
   NotFoundPageLazy,
   OrderCreatePageLazy,
@@ -20,6 +23,7 @@ import {
   SupplyCreatePageLazy,
   SupplyDetailPageLazy,
   WarehousePageLazy,
+  WriteOffDetailPageLazy,
   WriteOffsPageLazy,
 } from '@/app/router/lazyPages'
 import { PageSuspense } from '@/app/router/PageSuspense'
@@ -121,6 +125,26 @@ export const router = createBrowserRouter([
                 ROUTE_SEGMENTS.writeOffs,
                 <WriteOffsPageLazy />,
                 ROUTE_ACCESS.writeOffs,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.writeOffDetail,
+                <WriteOffDetailPageLazy />,
+                ROUTE_ACCESS.writeOffDetail,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.inventories,
+                <InventoriesPageLazy />,
+                ROUTE_ACCESS.inventories,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.inventoryDetail,
+                <InventoryDetailPageLazy />,
+                ROUTE_ACCESS.inventoryDetail,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.analytics,
+                <AnalyticsPageLazy />,
+                ROUTE_ACCESS.analytics,
               ),
               adminPage(
                 ROUTE_SEGMENTS.suppliers,

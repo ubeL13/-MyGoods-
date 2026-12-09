@@ -1,0 +1,11 @@
+.inventories-page__header {
+  margin-bottom: var(--spacing-md);
+}
+
+.inventories-page__title {
+  margin: 0;
+}
+
+.inventories-page__alert {
+  margin-bottom: var(--spacing-md);
+}

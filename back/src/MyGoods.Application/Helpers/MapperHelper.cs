@@ -73,6 +73,7 @@ public static class MapperHelper
             order.TotalAmount,
             order.CreatedAt,
             order.UpdatedAt,
+            order.ShippedAt,
             order.Items.Select(ToDto).ToList());
 
     /// <summary>

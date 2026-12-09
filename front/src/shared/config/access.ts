@@ -32,6 +32,7 @@ export const ROUTE_ACCESS = {
   writeOffs: WAREHOUSE_ROLES,
   writeOffDetail: WAREHOUSE_ROLES,
   inventories: WAREHOUSE_ROLES,
+  inventoryDetail: WAREHOUSE_ROLES,
   analytics: ADMIN_ROLES,
   employees: ADMIN_ROLES,
 } as const satisfies Record<string, readonly TUserRole[]>
