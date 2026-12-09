@@ -93,6 +93,7 @@ public static class OrderDataSeeder
             }
         };
         order4.RecalculateTotal();
+        order4.ShippedAt = now.AddDays(-3);
 
         // 5. Доставлен (Delivered)
         var order5 = new Order
@@ -108,6 +109,7 @@ public static class OrderDataSeeder
             }
         };
         order5.RecalculateTotal();
+        order5.ShippedAt = now.AddDays(-4);
 
         // 6. Отменен (Cancelled) - резерв снят
         var order6 = new Order
