@@ -55,9 +55,10 @@ public class ProductRepository(AppDbContext dbContext) : Repository<Product>(dbC
         var sorted = filter.SortBy switch
         {
             "price" => filter.Descending ? query.OrderByDescending(p => p.Price) : query.OrderBy(p => p.Price),
+            // Сортируем по доступному остатку: зарезервированный под заказы товар продать уже нельзя
             "stock" => filter.Descending
-                ? query.OrderByDescending(p => p.RemainingProduct!.Quantity)
-                : query.OrderBy(p => p.RemainingProduct!.Quantity),
+                ? query.OrderByDescending(p => p.RemainingProduct!.Quantity - p.RemainingProduct.Reserved)
+                : query.OrderBy(p => p.RemainingProduct!.Quantity - p.RemainingProduct.Reserved),
             "createdAt" => filter.Descending ? query.OrderByDescending(p => p.CreatedAt) : query.OrderBy(p => p.CreatedAt),
             _ => filter.Descending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name)
         };
