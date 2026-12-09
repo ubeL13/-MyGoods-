@@ -41,7 +41,7 @@ public class ProductQueryDto
     public bool? IsActive { get; set; }
 
     /// <summary>
-    /// Поле сортировки: name (по умолчанию), price, stock, createdAt.
+    /// Поле сортировки: name (по умолчанию), price, stock (доступный остаток: на складе минус резерв), createdAt.
     /// </summary>
     [AllowedValues("name", "price", "stock", "createdAt", ErrorMessage = "sortBy: допустимо name, price, stock, createdAt.")]
     public string SortBy { get; set; } = "name";

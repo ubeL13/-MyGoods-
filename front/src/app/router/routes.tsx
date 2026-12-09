@@ -5,6 +5,8 @@ import {
   CategoriesPageLazy,
   CustomerDetailPageLazy,
   CustomersPageLazy,
+  InventoriesPageLazy,
+  InventoryDetailPageLazy,
   NotFoundPageLazy,
   OrderCreatePageLazy,
   OrderDetailPageLazy,
@@ -18,6 +20,7 @@ import {
   SupplyCreatePageLazy,
   SupplyDetailPageLazy,
   WarehousePageLazy,
+  WriteOffDetailPageLazy,
   WriteOffsPageLazy,
 } from '@/app/router/lazyPages'
 import { PageSuspense } from '@/app/router/PageSuspense'
@@ -117,6 +120,30 @@ export const router = createBrowserRouter([
             element: (
               <PageSuspense>
                 <WriteOffsPageLazy />
+              </PageSuspense>
+            ),
+          },
+          {
+            path: ROUTE_SEGMENTS.writeOffDetail,
+            element: (
+              <PageSuspense>
+                <WriteOffDetailPageLazy />
+              </PageSuspense>
+            ),
+          },
+          {
+            path: ROUTE_SEGMENTS.inventories,
+            element: (
+              <PageSuspense>
+                <InventoriesPageLazy />
+              </PageSuspense>
+            ),
+          },
+          {
+            path: ROUTE_SEGMENTS.inventoryDetail,
+            element: (
+              <PageSuspense>
+                <InventoryDetailPageLazy />
               </PageSuspense>
             ),
           },

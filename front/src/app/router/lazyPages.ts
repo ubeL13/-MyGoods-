@@ -96,6 +96,24 @@ export const WriteOffsPageLazy = lazy(() =>
   })),
 )
 
+export const WriteOffDetailPageLazy = lazy(() =>
+  import('@/pages/admin/write-off-detail').then((module) => ({
+    default: module.WriteOffDetailPage,
+  })),
+)
+
+export const InventoriesPageLazy = lazy(() =>
+  import('@/pages/admin/inventories').then((module) => ({
+    default: module.InventoriesPage,
+  })),
+)
+
+export const InventoryDetailPageLazy = lazy(() =>
+  import('@/pages/admin/inventory-detail').then((module) => ({
+    default: module.InventoryDetailPage,
+  })),
+)
+
 export const AnalyticsPageLazy = lazy(() =>
   import('@/pages/admin/analytics').then((module) => ({
     default: module.AnalyticsPage,

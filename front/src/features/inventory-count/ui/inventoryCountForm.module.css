@@ -1,0 +1,20 @@
+.inventory-count__toolbar {
+  margin-bottom: var(--spacing-md);
+}
+
+.inventory-count__search {
+  max-width: 320px;
+}
+
+.inventory-count__input {
+  width: 100%;
+}
+
+.inventory-count__footer {
+  margin-top: var(--spacing-md);
+}
+
+.inventory-count__hint {
+  display: block;
+  margin-top: var(--spacing-sm);
+}

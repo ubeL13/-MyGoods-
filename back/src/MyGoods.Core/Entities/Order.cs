@@ -26,6 +26,9 @@ public class Order
     /// <summary>Дата и время последнего изменения (UTC).</summary>
     public DateTime? UpdatedAt { get; set; }
 
+    /// <summary>Дата и время отправки со склада (UTC). Пусто, пока заказ не отправлен.</summary>
+    public DateTime? ShippedAt { get; set; }
+
     /// <summary>Адрес доставки.</summary>
     public required string DeliveryAddress { get; set; }
 
@@ -45,11 +48,16 @@ public class Order
     }
 
     /// <summary>
-    /// Изменяет статус заказа и обновляет дату изменения.
+    /// Изменяет статус заказа и обновляет дату изменения. При отправке запоминает её дату.
     /// </summary>
     public void ChangeStatus(OrderStatus newStatus)
     {
         Status = newStatus;
         UpdatedAt = DateTime.UtcNow;
+
+        // Дата отправки нужна для аналитики отправок по дням: UpdatedAt для этого не годится,
+        // он меняется ещё раз при доставке
+        if (newStatus == OrderStatus.Shipped)
+            ShippedAt = UpdatedAt;
     }
 }
