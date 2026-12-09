@@ -120,6 +120,12 @@ export const AnalyticsPageLazy = lazy(() =>
   })),
 )
 
+export const LoginPageLazy = lazy(() =>
+  import('@/pages/login').then((module) => ({
+    default: module.LoginPage,
+  })),
+)
+
 export const NotFoundPageLazy = lazy(() =>
   import('@/pages/not-found').then((module) => ({
     default: module.NotFoundPage,

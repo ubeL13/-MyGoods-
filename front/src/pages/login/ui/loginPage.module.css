@@ -1,0 +1,19 @@
+.login-page {
+  display: flex;
+  justify-content: center;
+  padding: var(--spacing-xl) var(--spacing-md);
+}
+
+.login-page__card {
+  width: 100%;
+  max-width: 400px;
+  margin-top: 8vh;
+}
+
+.login-page__title {
+  margin-top: 0;
+}
+
+.login-page__error {
+  margin-bottom: var(--spacing-md);
+}

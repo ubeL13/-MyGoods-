@@ -10,12 +10,14 @@ import {
 } from 'antd'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { useHasRole } from '@/entities/session'
 import {
   useWriteOffDetail,
   WRITE_OFF_REASON_LABEL,
   WriteOffStatusTag,
 } from '@/entities/write-off'
 import { WriteOffReviewActions } from '@/features/write-off-review'
+import { ACTION_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatDateTime } from '@/shared/lib'
 
@@ -26,6 +28,7 @@ export function WriteOffDetailPage() {
   const navigate = useNavigate()
   const { writeOff, isLoading, error, isNotFound, replaceWriteOff } =
     useWriteOffDetail(writeOffId)
+  const canReview = useHasRole(ACTION_ACCESS.writeOffReview)
 
   if (isNotFound) {
     return (
@@ -70,10 +73,12 @@ export function WriteOffDetailPage() {
               Заявка на списание №{writeOff.number}
             </Typography.Title>
             <WriteOffStatusTag status={writeOff.status} />
-            <WriteOffReviewActions
-              writeOff={writeOff}
-              onReviewed={replaceWriteOff}
-            />
+            {canReview && (
+              <WriteOffReviewActions
+                writeOff={writeOff}
+                onReviewed={replaceWriteOff}
+              />
+            )}
           </Flex>
 
           {writeOff.status === 'Rejected' && (

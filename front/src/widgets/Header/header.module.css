@@ -16,3 +16,7 @@
 .header__home:hover {
   color: var(--color-primary);
 }
+
+.header__user {
+  min-width: 0;
+}

@@ -1,3 +1,5 @@
+import { ROUTE_ACCESS } from '@/shared/config/access'
+import type { TUserRole } from '@/shared/config/roles'
 import { APP_ROUTES } from '@/shared/config/routes'
 
 export type TAdminMenuGroup = {
@@ -10,6 +12,8 @@ export type TAdminMenuItem = {
   key: string
   label: string
   path: string
+  /** Кому показывать пункт. Те же правила, что у страницы в роутере. */
+  allowedRoles: readonly TUserRole[]
 }
 
 /**
@@ -26,21 +30,25 @@ export const ADMIN_MENU_GROUPS: TAdminMenuGroup[] = [
         key: 'products',
         label: 'Товары',
         path: APP_ROUTES.products,
+        allowedRoles: ROUTE_ACCESS.products,
       },
       {
         key: 'categories',
         label: 'Категории',
         path: APP_ROUTES.categories,
+        allowedRoles: ROUTE_ACCESS.categories,
       },
       {
         key: 'orders',
         label: 'Заказы',
         path: APP_ROUTES.orders,
+        allowedRoles: ROUTE_ACCESS.orders,
       },
       {
         key: 'customers',
         label: 'Покупатели',
         path: APP_ROUTES.customers,
+        allowedRoles: ROUTE_ACCESS.customers,
       },
     ],
   },
@@ -52,31 +60,37 @@ export const ADMIN_MENU_GROUPS: TAdminMenuGroup[] = [
         key: 'warehouse',
         label: 'Остатки',
         path: APP_ROUTES.warehouse,
+        allowedRoles: ROUTE_ACCESS.warehouse,
       },
       {
         key: 'supplies',
         label: 'Поставки',
         path: APP_ROUTES.supplies,
+        allowedRoles: ROUTE_ACCESS.supplies,
       },
       {
         key: 'suppliers',
         label: 'Поставщики',
         path: APP_ROUTES.suppliers,
+        allowedRoles: ROUTE_ACCESS.suppliers,
       },
       {
         key: 'write-offs',
         label: 'Списания',
         path: APP_ROUTES.writeOffs,
+        allowedRoles: ROUTE_ACCESS.writeOffs,
       },
       {
         key: 'inventories',
         label: 'Инвентаризация',
         path: APP_ROUTES.inventories,
+        allowedRoles: ROUTE_ACCESS.inventories,
       },
       {
         key: 'analytics',
         label: 'Аналитика',
         path: APP_ROUTES.analytics,
+        allowedRoles: ROUTE_ACCESS.analytics,
       },
     ],
   },

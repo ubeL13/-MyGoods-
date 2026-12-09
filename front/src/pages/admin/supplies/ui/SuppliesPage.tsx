@@ -3,6 +3,7 @@ import { Alert, Button, Flex, Input, Table, Tabs, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { useHasRole } from '@/entities/session'
 import {
   SUPPLY_STATUS_VIEW,
   SUPPLY_STATUSES,
@@ -10,6 +11,7 @@ import {
   type TSupplyListItem,
   type TSupplyStatus,
 } from '@/entities/supply'
+import { ROUTE_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatDateTime, formatPrice } from '@/shared/lib'
 
@@ -79,6 +81,7 @@ const columns: TableColumnsType<TSupplyListItem> = [
 
 export function SuppliesPage() {
   const navigate = useNavigate()
+  const canCreate = useHasRole(ROUTE_ACCESS.supplyCreate)
   const {
     supplies,
     totalCount,
@@ -103,12 +106,14 @@ export function SuppliesPage() {
         <Typography.Title level={2} className={styles['supplies-page__title']}>
           Поставки
         </Typography.Title>
-        <Button
-          type="primary"
-          onClick={() => navigate(APP_ROUTES.supplyCreate)}
-        >
-          Новая поставка
-        </Button>
+        {canCreate && (
+          <Button
+            type="primary"
+            onClick={() => navigate(APP_ROUTES.supplyCreate)}
+          >
+            Новая поставка
+          </Button>
+        )}
       </Flex>
 
       <Tabs

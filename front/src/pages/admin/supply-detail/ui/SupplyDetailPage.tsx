@@ -13,6 +13,7 @@ import {
 import dayjs from 'dayjs'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { useHasRole } from '@/entities/session'
 import {
   SupplyStatusTag,
   type TSupplyItem,
@@ -20,6 +21,7 @@ import {
 } from '@/entities/supply'
 import { CancelSupplyButton } from '@/features/supply-cancel'
 import { SupplyReceiveForm } from '@/features/supply-receive'
+import { ACTION_ACCESS } from '@/shared/config/access'
 import { APP_ROUTES } from '@/shared/config/routes'
 import { formatDateTime, formatPrice } from '@/shared/lib'
 
@@ -97,6 +99,8 @@ const itemColumns: TableColumnsType<TSupplyItem> = [
 export function SupplyDetailPage() {
   const { supplyId = '' } = useParams<{ supplyId: string }>()
   const navigate = useNavigate()
+  const canCancel = useHasRole(ACTION_ACCESS.supplyCancel)
+  const canReceive = useHasRole(ACTION_ACCESS.supplyReceive)
   const { supply, isLoading, error, isNotFound, replaceSupply } =
     useSupplyDetail(supplyId)
 
@@ -140,7 +144,7 @@ export function SupplyDetailPage() {
               Поставка №{supply.number}
             </Typography.Title>
             <SupplyStatusTag status={supply.status} />
-            {supply.status === 'Created' && (
+            {supply.status === 'Created' && canCancel && (
               <CancelSupplyButton supply={supply} onCancelled={replaceSupply} />
             )}
           </Flex>
@@ -198,7 +202,7 @@ export function SupplyDetailPage() {
             />
           </Card>
 
-          {supply.status === 'Created' ? (
+          {supply.status === 'Created' && canReceive ? (
             <Card
               title="Приёмка: укажите фактическое количество"
               className={styles['supply-detail__card']}
