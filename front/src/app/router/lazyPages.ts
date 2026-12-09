@@ -114,6 +114,12 @@ export const InventoryDetailPageLazy = lazy(() =>
   })),
 )
 
+export const AnalyticsPageLazy = lazy(() =>
+  import('@/pages/admin/analytics').then((module) => ({
+    default: module.AnalyticsPage,
+  })),
+)
+
 export const NotFoundPageLazy = lazy(() =>
   import('@/pages/not-found').then((module) => ({
     default: module.NotFoundPage,

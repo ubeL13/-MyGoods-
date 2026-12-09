@@ -73,6 +73,11 @@ export const ADMIN_MENU_GROUPS: TAdminMenuGroup[] = [
         label: 'Инвентаризация',
         path: APP_ROUTES.inventories,
       },
+      {
+        key: 'analytics',
+        label: 'Аналитика',
+        path: APP_ROUTES.analytics,
+      },
     ],
   },
 ]

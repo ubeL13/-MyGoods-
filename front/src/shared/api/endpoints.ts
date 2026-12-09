@@ -42,6 +42,9 @@ export const API_ENDPOINTS = {
       v1(`/inventories/${inventoryId}/complete`),
     cancel: (inventoryId: string) => v1(`/inventories/${inventoryId}/cancel`),
   },
+  analytics: {
+    movements: v1('/analytics/warehouse/movements'),
+  },
   customers: {
     list: v1('/customers'),
     byId: (customerId: string) => v1(`/customers/${customerId}`),
