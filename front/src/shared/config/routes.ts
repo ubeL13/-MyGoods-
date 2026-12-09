@@ -17,6 +17,7 @@ export const APP_ROUTES = {
   warehouse: `${ADMIN}/warehouse`,
   suppliers: `${ADMIN}/suppliers`,
   writeOffs: `${ADMIN}/write-offs`,
+  writeOffDetail: (writeOffId: string) => `${ADMIN}/write-offs/${writeOffId}`,
   inventories: `${ADMIN}/inventories`,
   inventoryDetail: (inventoryId: string) =>
     `${ADMIN}/inventories/${inventoryId}`,
@@ -39,6 +40,7 @@ export const ROUTE_SEGMENTS = {
   warehouse: 'warehouse',
   suppliers: 'suppliers',
   writeOffs: 'write-offs',
+  writeOffDetail: 'write-offs/:writeOffId',
   inventories: 'inventories',
   inventoryDetail: 'inventories/:inventoryId',
   supplies: 'supplies',
