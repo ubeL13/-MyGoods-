@@ -102,6 +102,18 @@ export const WriteOffDetailPageLazy = lazy(() =>
   })),
 )
 
+export const InventoriesPageLazy = lazy(() =>
+  import('@/pages/admin/inventories').then((module) => ({
+    default: module.InventoriesPage,
+  })),
+)
+
+export const InventoryDetailPageLazy = lazy(() =>
+  import('@/pages/admin/inventory-detail').then((module) => ({
+    default: module.InventoryDetailPage,
+  })),
+)
+
 export const NotFoundPageLazy = lazy(() =>
   import('@/pages/not-found').then((module) => ({
     default: module.NotFoundPage,

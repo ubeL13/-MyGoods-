@@ -68,6 +68,11 @@ export const ADMIN_MENU_GROUPS: TAdminMenuGroup[] = [
         label: 'Списания',
         path: APP_ROUTES.writeOffs,
       },
+      {
+        key: 'inventories',
+        label: 'Инвентаризация',
+        path: APP_ROUTES.inventories,
+      },
     ],
   },
 ]
