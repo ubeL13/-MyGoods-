@@ -60,6 +60,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WriteOff> WriteOffs => Set<WriteOff>();
 
     /// <summary>
+    /// Сотрудники (учётные записи для входа).
+    /// </summary>
+    public DbSet<Employee> Employees => Set<Employee>();
+
+    /// <summary>
     /// Настройка модели: ключи, обязательные поля, связи.
     /// </summary>
     /// <param name="modelBuilder">Построитель модели EF Core</param>
@@ -277,6 +282,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             // Защита на уровне базы: нельзя списать 0 или отрицательное количество
             entity.ToTable(t => t.HasCheckConstraint("CK_WriteOffs_Quantity", "\"Quantity\" > 0"));
+        });
+
+        modelBuilder.Entity<Employee>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Login).IsRequired().HasMaxLength(50);
+            entity.HasIndex(e => e.Login).IsUnique();
+            entity.Property(e => e.FullName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(500);
         });
     }
 }

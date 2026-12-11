@@ -5,6 +5,7 @@ using MyGoods.Core.Repositories;
 using MyGoods.Dto.Services;
 using MyGoods.Infrastructure.Data;
 using MyGoods.Infrastructure.Repositories;
+using MyGoods.Application.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +23,7 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
 builder.Services.AddScoped<ISupplyRepository, SupplyRepository>();
 builder.Services.AddScoped<IWriteOffRepository, WriteOffRepository>();
+builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
@@ -77,6 +79,17 @@ if (app.Environment.IsDevelopment())
         
         await SupplierDataSeeder.SeedAsync(db);
         await SupplyDataSeeder.SeedAsync(db);
+
+        // Первый администратор
+        var adminLogin = builder.Configuration["Seed:AdminLogin"];
+        var adminPassword = builder.Configuration["Seed:AdminPassword"];
+        if (adminPassword?.Length < PasswordHelper.MinLength)
+            app.Logger.LogWarning("Seed:AdminPassword короче {MinLength} символов — администратор не создан.", PasswordHelper.MinLength);
+        else
+            await EmployeeDataSeeder.SeedAsync(db, adminLogin, adminPassword, PasswordHelper.Hash);
+
+        if (!await db.Employees.AnyAsync())
+            app.Logger.LogWarning("Нет ни одного сотрудника: задайте Seed:AdminLogin и Seed:AdminPassword (см. README).");
     }
 }
 
