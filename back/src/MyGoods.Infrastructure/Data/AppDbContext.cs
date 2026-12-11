@@ -58,6 +58,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     /// Заявки на списание товаров.
     /// </summary>
     public DbSet<WriteOff> WriteOffs => Set<WriteOff>();
+    
+	/// <summary>
+    /// Инвентаризации.
+    /// </summary>
+    public DbSet<Inventory> Inventories => Set<Inventory>();
+
+    /// <summary>
+    /// Позиции инвентаризаций.
+    /// </summary>
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
 
     /// <summary>
     /// Настройка модели: ключи, обязательные поля, связи.
@@ -277,6 +287,59 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             // Защита на уровне базы: нельзя списать 0 или отрицательное количество
             entity.ToTable(t => t.HasCheckConstraint("CK_WriteOffs_Quantity", "\"Quantity\" > 0"));
+        });
+
+        modelBuilder.Entity<Inventory>(entity =>
+        {
+            entity.HasKey(i => i.Id);
+            
+            // Номер инвентаризации генерируется базой автоматически
+            entity.Property(i => i.Number).UseIdentityAlwaysColumn();
+            entity.HasIndex(i => i.Number).IsUnique();
+            entity.Property(i => i.CreatedBy).IsRequired().HasMaxLength(200);
+            entity.Property(i => i.Comment).HasMaxLength(500);
+            
+            // Индекс для быстрого поиска активной инвентаризации по категории
+            entity.HasIndex(i => new { i.CategoryId, i.Status });
+
+            // Нельзя удалить категорию, если по ней была инвентаризация
+            entity.HasOne(i => i.Category)
+                .WithMany()
+                .HasForeignKey(i => i.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Если удалить инвентаризацию, её позиции удалятся автоматически
+            entity.HasMany(i => i.Items)
+                .WithOne(it => it.Inventory)
+                .HasForeignKey(it => it.InventoryId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InventoryItem>(entity =>
+        {
+            entity.HasKey(it => it.Id);
+            
+            // В одной инвентаризации один товар может быть только один раз
+            entity.HasIndex(it => new { it.InventoryId, it.ProductId }).IsUnique();
+
+            // Товар нельзя удалить, если он есть в истории инвентаризаций
+            entity.HasOne(it => it.Product)
+                .WithMany()
+                .HasForeignKey(it => it.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Заявку на списание нельзя удалить, если она привязана к инвентаризации
+            entity.HasOne(it => it.WriteOff)
+                .WithMany()
+                .HasForeignKey(it => it.WriteOffId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Защита на уровне БД: количества не могут быть отрицательными
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_InventoryItems_Expected", "\"ExpectedQuantity\" >= 0");
+                t.HasCheckConstraint("CK_InventoryItems_Actual", "\"ActualQuantity\" IS NULL OR \"ActualQuantity\" >= 0");
+            });
         });
     }
 }
