@@ -1,5 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
+    
+  <ItemGroup>
+      <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="9.0.20" />
+  </ItemGroup>
+    
   <ItemGroup>
     <ProjectReference Include="..\MyGoods.Core\MyGoods.Core.csproj" />
     <ProjectReference Include="..\MyGoods.Dto\MyGoods.Dto.csproj" />
