@@ -112,6 +112,13 @@ namespace MyGoods.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateTime?>("RefreshTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RefreshTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
@@ -122,6 +129,8 @@ namespace MyGoods.Infrastructure.Migrations
 
                     b.HasIndex("Login")
                         .IsUnique();
+
+                    b.HasIndex("RefreshTokenHash");
 
                     b.ToTable("Employees");
                 });

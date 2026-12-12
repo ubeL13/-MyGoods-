@@ -301,6 +301,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => e.Login).IsUnique();
             entity.Property(e => e.FullName).IsRequired().HasMaxLength(200);
             entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(500);
+
+            // Хеш refresh-токена в hex (SHA-256) — 64 символа; по нему ищем сессию при обновлении
+            entity.Property(e => e.RefreshTokenHash).HasMaxLength(64);
+            entity.HasIndex(e => e.RefreshTokenHash);
         });
 
         modelBuilder.Entity<Inventory>(entity =>

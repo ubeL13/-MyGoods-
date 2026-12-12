@@ -23,6 +23,12 @@ public class Employee
     /// <summary>Активна ли учётная запись (блокировка вместо удаления).</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Хеш действующего refresh-токена. Сам токен нигде не хранится.</summary>
+    public string? RefreshTokenHash { get; set; }
+
+    /// <summary>До какого момента действует refresh-токен (UTC).</summary>
+    public DateTime? RefreshTokenExpiresAt { get; set; }
+
     /// <summary>Дата и время создания (UTC).</summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
