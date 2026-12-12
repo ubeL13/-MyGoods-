@@ -77,6 +77,8 @@ if (app.Environment.IsDevelopment())
         
         await SupplierDataSeeder.SeedAsync(db);
         await SupplyDataSeeder.SeedAsync(db);
+        
+		await WriteOffDataSeeder.SeedAsync(db);
     }
 }
 
