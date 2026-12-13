@@ -94,14 +94,15 @@ public class InventoryServiceTests
     }
 
     /// <summary>
-    /// Вторая инвентаризация по той же категории, пока первая идёт, — ConflictException.
+    /// Вторая инвентаризация, пока первая идёт, — ConflictException, даже если категория другая:
+    /// иначе «Одежда» и «Куртки» пересекутся по товарам.
     /// </summary>
     [Fact]
-    public async Task Start_SecondInProgressForCategory_ThrowsConflict()
+    public async Task Start_SecondInProgress_ThrowsConflict()
     {
         await _service.Start(ForCategory(_jackets));
 
-        await Assert.ThrowsAsync<ConflictException>(() => _service.Start(ForCategory(_jackets)));
+        await Assert.ThrowsAsync<ConflictException>(() => _service.Start(ForCategory(_clothes)));
     }
 
     /// <summary>
@@ -146,10 +147,11 @@ public class InventoryServiceTests
     }
 
     /// <summary>
-    /// Пустое количество означает «ещё не посчитано» и не сбрасывает уже введённое значение.
+    /// Пустое количество означает «ещё не посчитано» и сбрасывает уже введённое значение,
+    /// чтобы ошибочную цифру можно было стереть.
     /// </summary>
     [Fact]
-    public async Task Count_NullQuantity_DoesNotResetPreviousValue()
+    public async Task Count_NullQuantity_ResetsPreviousValue()
     {
         var id = (await _service.Start(ForCategory(_jackets))).Id;
         await _service.Count(id, Counted((_parka, 7)));
@@ -163,7 +165,7 @@ public class InventoryServiceTests
             ]
         });
 
-        Assert.Equal(7, result.Items.Single(i => i.Sku == "JKT-001").CountedQuantity);
+        Assert.Null(result.Items.Single(i => i.Sku == "JKT-001").CountedQuantity);
         Assert.Equal(0, result.Items.Single(i => i.Sku == "JKT-002").CountedQuantity);
     }
 
@@ -235,6 +237,22 @@ public class InventoryServiceTests
         var parkaItem = _inventories.Inventories.Single().Items.Single(i => i.ProductId == _parka.Id);
         Assert.Equal(writeOff.Id, parkaItem.WriteOffId);
         Assert.Equal(10, _parka.RemainingProduct!.Quantity);
+    }
+
+    /// <summary>
+    /// Излишек при завершении сразу увеличивает остаток: заявка нужна только на недостачу.
+    /// </summary>
+    [Fact]
+    public async Task Complete_SurplusIncreasesStockImmediately()
+    {
+        var id = (await _service.Start(ForCategory(_jackets))).Id;
+        await _service.Count(id, Counted((_parka, 12), (_bomber, 0)));
+
+        var result = await _service.Complete(id);
+
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(12, _parka.RemainingProduct!.Quantity);
+        Assert.Empty(_inventories.SavedWriteOffs);
     }
 
     /// <summary>

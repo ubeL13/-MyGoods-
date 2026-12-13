@@ -57,22 +57,37 @@ public class FakeInventoryRepository(FakeProductRepository products) : IInventor
     }
 
     /// <inheritdoc />
-    public Task<bool> HasInProgress(Guid categoryId) =>
-        Task.FromResult(Inventories.Any(i => i.CategoryId == categoryId && i.Status == InventoryStatus.InProgress));
+    public Task<bool> HasInProgress() =>
+        Task.FromResult(Inventories.Any(i => i.Status == InventoryStatus.InProgress));
 
     /// <inheritdoc />
     public Task<List<Product>> GetProductsWithStock(List<Guid> categoryIds) =>
         Task.FromResult(products.Products.Where(p => categoryIds.Contains(p.CategoryId)).ToList());
 
     /// <summary>
-    /// Как в базе: если инвентаризация ещё идёт — сохраняет заявки, иначе ничего не меняет.
+    /// Как в базе: если инвентаризация ещё идёт — сохраняет заявки и прибавляет излишки к остаткам,
+    /// иначе ничего не меняет.
     /// </summary>
-    public Task<bool> SaveCompleted(Inventory inventory, List<WriteOff> writeOffs)
+    public Task<bool> SaveCompleted(
+        Inventory inventory,
+        List<WriteOff> writeOffs,
+        List<StockAdjustment> stockAdditions)
     {
         if (AlreadyFinishedInDb)
             return Task.FromResult(false);
 
         SavedWriteOffs.AddRange(writeOffs);
+
+        foreach (var addition in stockAdditions)
+        {
+            var product = products.Products.FirstOrDefault(p => p.Id == addition.ProductId);
+            if (product == null)
+                continue;
+
+            product.RemainingProduct ??= new RemainingProduct { Min = 0 };
+            product.RemainingProduct.Quantity += addition.Quantity;
+        }
+
         return Task.FromResult(true);
     }
 
