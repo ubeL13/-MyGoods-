@@ -1,4 +1,10 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using MyGoods.Api.Auth;
 using MyGoods.Api.Middleware;
 using MyGoods.Application.Services;
 using MyGoods.Core.Repositories;
@@ -14,6 +20,45 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
+
+// JWT: ключ подписи — секрет, задаётся через user-secrets или переменную окружения Jwt__Key (см. README).
+// В разработке без ключа API всё равно запускается со случайным ключом (токены живут до перезапуска),
+// чтобы у команды не ломались запуск и dotnet ef; вне разработки без ключа запуск запрещён.
+var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+var jwtKeyMissing = Encoding.UTF8.GetByteCount(jwtOptions.Key) < JwtOptions.MinKeyBytes;
+if (jwtKeyMissing)
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException(
+            $"Не задан ключ подписи JWT (Jwt:Key, не короче {JwtOptions.MinKeyBytes} байт).");
+
+    jwtOptions.Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(JwtOptions.MinKeyBytes));
+}
+
+builder.Services.AddSingleton(jwtOptions);
+builder.Services.AddSingleton<ITokenService, JwtTokenService>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        // Claims читаем как есть («role», «name»), без переименования в длинные URI Microsoft
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
+            NameClaimType = JwtTokenService.NameClaim,
+            RoleClaimType = JwtTokenService.RoleClaim,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+builder.Services.AddAuthorization();
 
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
@@ -32,6 +77,7 @@ builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ISupplyService, SupplyService>();
 builder.Services.AddScoped<IWriteOffService, WriteOffService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddControllers();
 
@@ -45,7 +91,9 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
         policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod());
+            .AllowAnyMethod()
+            // Refresh-токен ходит в httpOnly-cookie — браузер отправит её только с credentials
+            .AllowCredentials());
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -56,9 +104,33 @@ builder.Services.AddSwaggerGen(options =>
     {
         options.IncludeXmlComments(xmlPath);
     }
+
+    // Кнопка «Authorize» в Swagger: вставить access-токен из POST /api/v1/auth/login
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Name = "Authorization",
+        Description = "Токен из POST /api/v1/auth/login"
+    });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+            },
+            Array.Empty<string>()
+        }
+    });
 });
 
 var app = builder.Build();
+
+if (jwtKeyMissing)
+    app.Logger.LogWarning("Jwt:Key не задан — используется временный ключ, токены перестанут действовать после перезапуска (см. README).");
 
 app.UseExceptionHandler();
 
@@ -98,6 +170,9 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 
