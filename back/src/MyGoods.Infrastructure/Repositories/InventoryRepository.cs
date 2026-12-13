@@ -48,8 +48,8 @@ public class InventoryRepository(AppDbContext dbContext) : Repository<Inventory>
     }
 
     /// <inheritdoc />
-    public async Task<bool> HasInProgress(Guid categoryId) =>
-        await Set.AnyAsync(i => i.CategoryId == categoryId && i.Status == InventoryStatus.InProgress);
+    public async Task<bool> HasInProgress() =>
+        await Set.AnyAsync(i => i.Status == InventoryStatus.InProgress);
 
     /// <inheritdoc />
     public async Task<List<Product>> GetProductsWithStock(List<Guid> categoryIds) =>
@@ -60,7 +60,10 @@ public class InventoryRepository(AppDbContext dbContext) : Repository<Inventory>
             .ToListAsync();
 
     /// <inheritdoc />
-    public async Task<bool> SaveCompleted(Inventory inventory, List<WriteOff> writeOffs)
+    public async Task<bool> SaveCompleted(
+        Inventory inventory,
+        List<WriteOff> writeOffs,
+        List<StockAdjustment> stockAdditions)
     {
         await using var transaction = await DbContext.Database.BeginTransactionAsync();
 
@@ -74,6 +77,25 @@ public class InventoryRepository(AppDbContext dbContext) : Repository<Inventory>
 
         // Заявки на недостачу и ссылки на них в позициях сохраняются вместе со статусом
         await DbContext.WriteOffs.AddRangeAsync(writeOffs);
+
+        // Излишки сразу увеличивают остаток: недостача идёт через заявку, а лишний товар
+        // физически на складе, поэтому учёт надо поправить сразу
+        foreach (var addition in stockAdditions)
+        {
+            var stock = await DbContext.RemainingProducts
+                .FirstOrDefaultAsync(r => r.ProductId == addition.ProductId);
+
+            if (stock == null)
+                DbContext.RemainingProducts.Add(new RemainingProduct
+                {
+                    ProductId = addition.ProductId,
+                    Quantity = addition.Quantity,
+                    Min = 0
+                });
+            else
+                stock.Quantity += addition.Quantity;
+        }
+
         await DbContext.SaveChangesAsync();
         await transaction.CommitAsync();
         return true;

@@ -39,20 +39,20 @@ public class InventoryService(
     {
         var categories = await categoryRepository.Read();
         var category = categories.FirstOrDefault(c => c.Id == dto.CategoryId)
-            ?? throw new ValidationException($"Категория с id {dto.CategoryId} не существует.");
+            ?? throw new ValidationException("Категория не найдена.");
 
         var createdBy = dto.CreatedBy.Trim();
         if (createdBy.Length == 0)
             throw new ValidationException("Укажите, кто проводит инвентаризацию.");
 
-        if (await inventoryRepository.HasInProgress(category.Id))
-            throw new ConflictException($"По категории «{category.Name}» уже идёт инвентаризация — завершите или отмените её.");
+        if (await inventoryRepository.HasInProgress())
+            throw new ConflictException("Уже идёт инвентаризация — завершите или отмените её.");
 
         var products = await inventoryRepository.GetProductsWithStock(
             CategoryTreeHelper.WithDescendants(categories, category.Id));
 
         if (products.Count == 0)
-            throw new ValidationException($"В категории «{category.Name}» и её подкатегориях нет товаров.");
+            throw new ValidationException("В этой категории нет товаров.");
 
         // Только CategoryId: категории загружены без отслеживания, и навигационное свойство
         // заставило бы EF вставить категорию ещё раз
@@ -87,16 +87,14 @@ public class InventoryService(
         var inventory = await GetInventory(id);
         EnsureInProgress(inventory, "вносить количество в");
 
-        // Пустое количество означает «позиция ещё не посчитана» — такие строки пропускаем
-        var counted = dto.Items
-            .Where(i => i.CountedQuantity.HasValue)
-            .Select(i => i.ProductId!.Value)
-            .ToList();
+        // Пустое количество означает «позиция ещё не посчитана»: по контракту null сбрасывает
+        // уже введённое значение, чтобы ошибочную цифру можно было стереть
+        var counted = dto.Items.Select(i => i.ProductId!.Value).ToList();
 
         if (counted.Distinct().Count() != counted.Count)
             throw new ValidationException("Один и тот же товар указан несколько раз.");
 
-        foreach (var row in dto.Items.Where(i => i.CountedQuantity.HasValue))
+        foreach (var row in dto.Items)
         {
             var item = inventory.Items.FirstOrDefault(i => i.ProductId == row.ProductId)
                 ?? throw new ValidationException($"Товара с id {row.ProductId} нет в инвентаризации №{inventory.Number}.");
@@ -144,8 +142,16 @@ public class InventoryService(
         inventory.Status = InventoryStatus.Completed;
         inventory.CompletedAt = DateTime.UtcNow;
 
-        // Статус и заявки сохраняются в одной транзакции: либо всё, либо ничего
-        if (!await inventoryRepository.SaveCompleted(inventory, writeOffs))
+        // Излишек (посчитали больше, чем по учёту) сразу увеличивает остаток:
+        // заявка нужна только на недостачу, лишний товар уже физически на складе
+        var stockAdditions = inventory.Items
+            .Where(i => i.ActualQuantity > i.ExpectedQuantity)
+            .Select(i => new StockAdjustment(
+                i.ProductId, i.ActualQuantity!.Value - i.ExpectedQuantity))
+            .ToList();
+
+        // Статус, заявки и излишки сохраняются в одной транзакции: либо всё, либо ничего
+        if (!await inventoryRepository.SaveCompleted(inventory, writeOffs, stockAdditions))
             throw new ConflictException($"Инвентаризация №{inventory.Number} уже завершена или отменена.");
 
         return MapperHelper.ToDto(inventory);
