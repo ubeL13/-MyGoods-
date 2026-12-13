@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto;
 using MyGoods.Dto.Services;
@@ -10,6 +11,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="supplierService">Сервис поставщиков</param>
 [ApiController]
+[Authorize(Roles = "Admin,Storekeeper")]
 [Route("api/v1/suppliers")]
 public class SuppliersController(ISupplierService supplierService) : ControllerBase
 {
@@ -38,6 +40,7 @@ public class SuppliersController(ISupplierService supplierService) : ControllerB
     /// </summary>
     /// <param name="dto">Данные поставщика</param>
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType<SupplierDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -53,6 +56,7 @@ public class SuppliersController(ISupplierService supplierService) : ControllerB
     /// <param name="id">Идентификатор поставщика</param>
     /// <param name="dto">Новые данные поставщика</param>
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType<SupplierDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -66,6 +70,7 @@ public class SuppliersController(ISupplierService supplierService) : ControllerB
     /// <param name="id">Идентификатор поставщика</param>
     /// <param name="dto">Новый статус активности</param>
     [HttpPatch("{id:guid}/active")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType<SupplierDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<SupplierDto>> SetActive(Guid id, SupplierActiveDto dto) =>

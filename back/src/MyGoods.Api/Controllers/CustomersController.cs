@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto;
 using MyGoods.Dto.Customers;
@@ -10,6 +11,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="customerService">Сервис покупателей</param>
 [ApiController]
+[Authorize(Roles = "Admin,Manager")]
 [Route("api/v1/customers")]
 public class CustomersController(ICustomerService customerService) : ControllerBase
 {

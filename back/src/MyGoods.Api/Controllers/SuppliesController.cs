@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto;
 using MyGoods.Dto.Services;
@@ -10,6 +11,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="supplyService">Сервис поставок</param>
 [ApiController]
+[Authorize]
 [Route("api/v1/supplies")]
 public class SuppliesController(ISupplyService supplyService) : ControllerBase
 {
@@ -38,6 +40,7 @@ public class SuppliesController(ISupplyService supplyService) : ControllerBase
     /// </summary>
     /// <param name="dto">Поставщик, ожидаемая дата, комментарий и позиции</param>
     [HttpPost]
+    [Authorize(Roles = "Admin,Storekeeper")]
     [ProducesResponseType<SupplyDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<SupplyDto>> Create(SupplyCreateDto dto)
@@ -53,6 +56,7 @@ public class SuppliesController(ISupplyService supplyService) : ControllerBase
     /// <param name="id">Идентификатор поставки</param>
     /// <param name="dto">Принятое количество по всем позициям</param>
     [HttpPost("{id:guid}/receive")]
+    [Authorize(Roles = "Admin,Storekeeper")]
     [ProducesResponseType<SupplyDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -65,6 +69,7 @@ public class SuppliesController(ISupplyService supplyService) : ControllerBase
     /// </summary>
     /// <param name="id">Идентификатор поставки</param>
     [HttpPost("{id:guid}/cancel")]
+    [Authorize(Roles = "Admin,Storekeeper")]
     [ProducesResponseType<SupplyDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
