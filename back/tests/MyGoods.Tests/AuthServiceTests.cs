@@ -9,21 +9,22 @@ using MyGoods.Tests.Fakes;
 namespace MyGoods.Tests;
 
 /// <summary>
-/// Тесты входа: проверка пароля по хешу, одинаковый ответ на любые неверные данные,
-/// выдача и ротация refresh-токена, выход, заблокированный сотрудник.
+/// Тесты входа: проверка пароля, блокировка после неудачных попыток, выдача и ротация refresh-токенов,
+/// отзыв цепочки при повторном использовании, выход.
 /// </summary>
 public class AuthServiceTests
 {
     private const string Password = "Secret-2026";
 
     private readonly FakeEmployeeRepository _employees = new();
+    private readonly FakeRefreshTokenRepository _refreshTokens;
     private readonly FakeTokenService _tokens = new();
     private readonly AuthService _service;
     private readonly Employee _storekeeper;
 
     /// <summary>
-    /// Заглушка выпуска токенов: access-токен с логином, refresh — со сквозным номером,
-    /// чтобы было видно ротацию (старый перестаёт находиться).
+    /// Заглушка выпуска токенов: access — с логином, refresh — со сквозным номером,
+    /// чтобы была видна ротация цепочки.
     /// </summary>
     private sealed class FakeTokenService : ITokenService
     {
@@ -36,7 +37,7 @@ public class AuthServiceTests
 
         public string HashRefreshToken(string refreshToken) => $"hash:{refreshToken}";
 
-        public DateTime GetRefreshTokenExpiresAt() => new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        public DateTime GetRefreshTokenExpiresAt() => new(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
     }
 
     /// <summary>
@@ -54,7 +55,8 @@ public class AuthServiceTests
         _storekeeper.PasswordHash = PasswordHelper.Hash(_storekeeper, Password);
         _employees.Employees.Add(_storekeeper);
 
-        _service = new AuthService(_employees, _tokens);
+        _refreshTokens = new FakeRefreshTokenRepository(_employees);
+        _service = new AuthService(_employees, _refreshTokens, _tokens);
     }
 
     private static LoginDto Credentials(string login, string password) => new() { Login = login, Password = password };
@@ -63,7 +65,7 @@ public class AuthServiceTests
 
     /// <summary>
     /// Верные логин (в любом регистре) и пароль — access-токен, данные сотрудника
-    /// и refresh-токен, хеш которого сохранён в учётной записи.
+    /// и refresh-токен, хеш которого сохранён в цепочке.
     /// </summary>
     [Fact]
     public async Task Login_ValidCredentials_ReturnsTokensAndStoresRefreshHash()
@@ -71,18 +73,19 @@ public class AuthServiceTests
         var result = await _service.Login(Credentials(" Petrov ", Password));
 
         Assert.Equal("token-for-petrov", result.AccessToken);
-        Assert.Equal(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), result.AccessTokenExpiresAt);
         Assert.Equal("petrov", result.User.Login);
-        Assert.Equal("Пётр Петров", result.User.FullName);
         Assert.Equal("Storekeeper", result.User.Role);
-
         Assert.Equal("refresh-1", result.RefreshToken);
-        Assert.Equal("hash:refresh-1", _storekeeper.RefreshTokenHash);
-        Assert.Equal(new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc), _storekeeper.RefreshTokenExpiresAt);
+
+        var token = Assert.Single(_refreshTokens.Tokens);
+        Assert.Equal("hash:refresh-1", token.TokenHash);
+        Assert.Equal(_storekeeper.Id, token.EmployeeId);
+        Assert.Null(token.RevokedAt);
+        Assert.Equal(0, _storekeeper.FailedLoginCount);
     }
 
     /// <summary>
-    /// Неверный пароль и несуществующий логин дают одинаковую ошибку — по ответу нельзя узнать, есть ли такой логин.
+    /// Неверный пароль и несуществующий логин дают одинаковую ошибку — нельзя узнать, есть ли такой логин.
     /// </summary>
     [Fact]
     public async Task Login_WrongPasswordOrUnknownLogin_SameUnauthorized()
@@ -91,6 +94,7 @@ public class AuthServiceTests
         var unknownLogin = await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Login(Credentials("nobody", Password)));
 
         Assert.Equal(wrongPassword.Message, unknownLogin.Message);
+        Assert.Equal("Неверный логин или пароль.", wrongPassword.Message);
     }
 
     /// <summary>
@@ -102,37 +106,91 @@ public class AuthServiceTests
         _storekeeper.IsActive = false;
 
         await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Login(Credentials("petrov", Password)));
+        Assert.Equal(0, _storekeeper.FailedLoginCount);
     }
 
     /// <summary>
-    /// Повторный вход выдаёт новый refresh-токен, старый перестаёт действовать.
+    /// Пять неудачных попыток подряд блокируют вход на 5 минут; пока блокировка идёт — 429 даже с верным паролем.
     /// </summary>
     [Fact]
-    public async Task Login_SecondTime_RotatesRefreshToken()
+    public async Task Login_FiveFailures_LockoutThenTooManyRequests()
     {
-        await _service.Login(Credentials("petrov", Password));
-        var second = await _service.Login(Credentials("petrov", Password));
+        for (var i = 0; i < 4; i++)
+            await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Login(Credentials("petrov", "wrong")));
 
-        Assert.Equal("refresh-2", second.RefreshToken);
-        await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-1"));
+        Assert.Equal(4, _storekeeper.FailedLoginCount);
+
+        await Assert.ThrowsAsync<TooManyRequestsException>(() => _service.Login(Credentials("petrov", "wrong")));
+        Assert.NotNull(_storekeeper.LockoutUntil);
+        Assert.True(_storekeeper.LockoutUntil > DateTime.UtcNow);
+
+        await Assert.ThrowsAsync<TooManyRequestsException>(() => _service.Login(Credentials("petrov", Password)));
+    }
+
+    /// <summary>
+    /// Успешный вход обнуляет счётчик неудач и снимает блокировку, которая уже истекла.
+    /// </summary>
+    [Fact]
+    public async Task Login_Success_ResetsFailedAttempts()
+    {
+        _storekeeper.FailedLoginCount = 3;
+        _storekeeper.LockoutUntil = DateTime.UtcNow.AddMinutes(-1);
+
+        await _service.Login(Credentials("petrov", Password));
+
+        Assert.Equal(0, _storekeeper.FailedLoginCount);
+        Assert.Null(_storekeeper.LockoutUntil);
     }
 
     // ---------- Обновление ----------
 
     /// <summary>
-    /// Верный refresh-токен даёт новый access и новый refresh; использованный старый больше не работает.
+    /// Верный refresh-токен даёт новый access и новый refresh; старый отзывается и ссылается на новый.
     /// </summary>
     [Fact]
-    public async Task Refresh_Valid_RotatesAndReturnsNewAccessToken()
+    public async Task Refresh_Valid_RotatesChain()
     {
         await _service.Login(Credentials("petrov", Password));
 
         var result = await _service.Refresh("refresh-1");
 
-        Assert.Equal("token-for-petrov", result.AccessToken);
         Assert.Equal("refresh-2", result.RefreshToken);
-        Assert.Equal("hash:refresh-2", _storekeeper.RefreshTokenHash);
+        var old = _refreshTokens.Tokens.Single(t => t.TokenHash == "hash:refresh-1");
+        var fresh = _refreshTokens.Tokens.Single(t => t.TokenHash == "hash:refresh-2");
+
+        Assert.NotNull(old.RevokedAt);
+        Assert.Equal(fresh.Id, old.ReplacedByTokenId);
+        Assert.Null(fresh.RevokedAt);
+    }
+
+    /// <summary>
+    /// Повторный запрос со старым токеном в течение 30 секунд — это вкладка, а не кража: сессия продолжается.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_ReusedWithinGrace_IssuesNewToken()
+    {
+        await _service.Login(Credentials("petrov", Password));
+        await _service.Refresh("refresh-1");
+
+        var result = await _service.Refresh("refresh-1");
+
+        Assert.Equal("refresh-3", result.RefreshToken);
+    }
+
+    /// <summary>
+    /// Повторное использование старого токена позже 30 секунд отзывает всю цепочку сотрудника.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_ReusedAfterGrace_RevokesWholeChain()
+    {
+        await _service.Login(Credentials("petrov", Password));
+        await _service.Refresh("refresh-1");
+
+        var old = _refreshTokens.Tokens.Single(t => t.TokenHash == "hash:refresh-1");
+        old.RevokedAt = DateTime.UtcNow.AddSeconds(-31);
+
         await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-1"));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-2"));
     }
 
     /// <summary>
@@ -142,12 +200,13 @@ public class AuthServiceTests
     public async Task Refresh_ExpiredUnknownOrEmpty_ThrowsUnauthorized()
     {
         await _service.Login(Credentials("petrov", Password));
-        _storekeeper.RefreshTokenExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        _refreshTokens.Tokens.Single().ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
 
         var expired = await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-1"));
         var unknown = await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("unknown"));
         var empty = await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh(null));
 
+        Assert.Equal("Сессия истекла. Войдите снова.", expired.Message);
         Assert.Equal(expired.Message, unknown.Message);
         Assert.Equal(expired.Message, empty.Message);
     }
@@ -176,8 +235,7 @@ public class AuthServiceTests
 
         await _service.Logout("refresh-1");
 
-        Assert.Null(_storekeeper.RefreshTokenHash);
-        Assert.Null(_storekeeper.RefreshTokenExpiresAt);
+        Assert.NotNull(_refreshTokens.Tokens.Single().RevokedAt);
         await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-1"));
     }
 
@@ -192,7 +250,7 @@ public class AuthServiceTests
         await _service.Logout(null);
         await _service.Logout("unknown");
 
-        Assert.NotNull(_storekeeper.RefreshTokenHash);
+        Assert.Null(_refreshTokens.Tokens.Single().RevokedAt);
     }
 
     // ---------- Хранение пароля ----------

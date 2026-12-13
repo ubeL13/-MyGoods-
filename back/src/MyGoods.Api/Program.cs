@@ -21,18 +21,18 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// JWT: ключ подписи — секрет, задаётся через user-secrets или переменную окружения Jwt__Key (см. README).
+// JWT: ключ подписи — секрет, задаётся через user-secrets или переменную окружения Jwt__SigningKey (см. README).
 // В разработке без ключа API всё равно запускается со случайным ключом (токены живут до перезапуска),
 // чтобы у команды не ломались запуск и dotnet ef; вне разработки без ключа запуск запрещён.
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
-var jwtKeyMissing = Encoding.UTF8.GetByteCount(jwtOptions.Key) < JwtOptions.MinKeyBytes;
+var jwtKeyMissing = Encoding.UTF8.GetByteCount(jwtOptions.SigningKey) < JwtOptions.MinKeyBytes;
 if (jwtKeyMissing)
 {
     if (!builder.Environment.IsDevelopment())
         throw new InvalidOperationException(
-            $"Не задан ключ подписи JWT (Jwt:Key, не короче {JwtOptions.MinKeyBytes} байт).");
+            $"Не задан ключ подписи JWT (Jwt:SigningKey, не короче {JwtOptions.MinKeyBytes} байт).");
 
-    jwtOptions.Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(JwtOptions.MinKeyBytes));
+    jwtOptions.SigningKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(JwtOptions.MinKeyBytes));
 }
 
 builder.Services.AddSingleton(jwtOptions);
@@ -52,10 +52,10 @@ builder.Services
             ValidAudience = jwtOptions.Audience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
             NameClaimType = JwtTokenService.NameClaim,
             RoleClaimType = JwtTokenService.RoleClaim,
-            ClockSkew = TimeSpan.FromMinutes(1)
+            ClockSkew = TimeSpan.FromSeconds(30)
         };
     });
 builder.Services.AddAuthorization();
@@ -69,6 +69,7 @@ builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
 builder.Services.AddScoped<ISupplyRepository, SupplyRepository>();
 builder.Services.AddScoped<IWriteOffRepository, WriteOffRepository>();
 builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
@@ -130,7 +131,7 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 if (jwtKeyMissing)
-    app.Logger.LogWarning("Jwt:Key не задан — используется временный ключ, токены перестанут действовать после перезапуска (см. README).");
+    app.Logger.LogWarning("Jwt:SigningKey не задан — используется временный ключ, токены перестанут действовать после перезапуска (см. README).");
 
 app.UseExceptionHandler();
 
@@ -161,6 +162,15 @@ if (app.Environment.IsDevelopment())
             app.Logger.LogWarning("Seed:AdminPassword короче {MinLength} символов — администратор не создан.", PasswordHelper.MinLength);
         else
             await EmployeeDataSeeder.SeedAsync(db, adminLogin, adminPassword, PasswordHelper.Hash);
+
+        // Тестовые менеджер и кладовщик — только в Development, пароли из user-secrets
+        await EmployeeDataSeeder.SeedDevelopmentUsersAsync(
+            db,
+            builder.Configuration["Seed:ManagerLogin"],
+            builder.Configuration["Seed:ManagerPassword"],
+            builder.Configuration["Seed:StorekeeperLogin"],
+            builder.Configuration["Seed:StorekeeperPassword"],
+            PasswordHelper.Hash);
 
         if (!await db.Employees.AnyAsync())
             app.Logger.LogWarning("Нет ни одного сотрудника: задайте Seed:AdminLogin и Seed:AdminPassword (см. README).");

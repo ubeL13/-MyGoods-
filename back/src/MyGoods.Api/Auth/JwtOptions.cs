@@ -23,13 +23,13 @@ public class JwtOptions
     /// <summary>
     /// Секретный ключ подписи (не меньше 32 байт).
     /// </summary>
-    public string Key { get; set; } = string.Empty;
+    public string SigningKey { get; set; } = string.Empty;
 
     /// <summary>
     /// Сколько минут действует access-токен. Короткий срок — чтобы утёкший токен быстро переставал работать;
     /// сессию продолжает refresh-токен из cookie.
     /// </summary>
-    public int LifetimeMinutes { get; set; } = 60;
+    public int LifetimeMinutes { get; set; } = 15;
 
     /// <summary>
     /// Сколько дней действует refresh-токен.

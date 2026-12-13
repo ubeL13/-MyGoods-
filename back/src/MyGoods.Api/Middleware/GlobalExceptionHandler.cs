@@ -25,7 +25,8 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             NotFoundException => (StatusCodes.Status404NotFound, "Не найдено"),
             ValidationException => (StatusCodes.Status400BadRequest, "Ошибка валидации"),
             ConflictException => (StatusCodes.Status409Conflict, "Конфликт"),
-            UnauthorizedException => (StatusCodes.Status401Unauthorized, "Нет доступа"),
+            UnauthorizedException => (StatusCodes.Status401Unauthorized, exception.Message),
+            TooManyRequestsException => (StatusCodes.Status429TooManyRequests, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера")
         };
 
@@ -34,11 +35,14 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             logger.LogError(exception, "Необработанная ошибка при выполнении запроса {Path}", httpContext.Request.Path);
         }
 
+        // Для 401 и 429 текст ошибки — в Title, как в контракте авторизации; Detail не дублируем
+        var detailIsTitle = exception is UnauthorizedException or TooManyRequestsException;
+
         var problem = new ProblemDetails
         {
             Status = status,
             Title = title,
-            Detail = status == StatusCodes.Status500InternalServerError ? null : exception.Message
+            Detail = status == StatusCodes.Status500InternalServerError || detailIsTitle ? null : exception.Message
         };
 
         httpContext.Response.StatusCode = status;

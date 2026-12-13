@@ -34,7 +34,7 @@ public class JwtTokenService(JwtOptions options) : ITokenService
     public (string Token, DateTime ExpiresAt) CreateToken(Employee employee)
     {
         var expiresAt = DateTime.UtcNow.AddMinutes(options.LifetimeMinutes);
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.SigningKey));
 
         var token = new JwtSecurityToken(
             issuer: options.Issuer,

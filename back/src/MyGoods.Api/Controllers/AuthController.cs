@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Api.Auth;
+using MyGoods.Application.Exceptions;
 using MyGoods.Dto.Auth;
 using MyGoods.Dto.Services;
 
@@ -15,7 +16,7 @@ namespace MyGoods.Api.Controllers;
 [Route("api/v1/auth")]
 public class AuthController(IAuthService authService) : ControllerBase
 {
-    private const string RefreshCookieName = "refresh_token";
+    private const string RefreshCookieName = "mygoods_refresh";
 
     // Cookie уходит только на эндпоинты входа, а не на каждый запрос к API
     private const string RefreshCookiePath = "/api/v1/auth";
@@ -24,6 +25,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     /// Вход по логину и паролю. В ответе — access-токен для заголовка «Authorization: Bearer …»,
     /// refresh-токен кладётся в httpOnly-cookie.
     /// Неверный логин, пароль или заблокированная учётная запись — 401 с одним и тем же текстом.
+    /// Пять неудачных попыток подряд — 429, вход заблокирован на 5 минут.
     /// </summary>
     /// <param name="dto">Логин и пароль</param>
     [HttpPost("login")]
@@ -31,6 +33,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
         var result = await authService.Login(dto);
@@ -40,7 +43,7 @@ public class AuthController(IAuthService authService) : ControllerBase
 
     /// <summary>
     /// Обновляет access-токен по refresh-cookie и выдаёт новый refresh (ротация).
-    /// Cookie нет или она недействительна — 401.
+    /// Cookie нет или она недействительна — 401, cookie стирается.
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
@@ -48,9 +51,24 @@ public class AuthController(IAuthService authService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponseDto>> Refresh()
     {
-        var result = await authService.Refresh(Request.Cookies[RefreshCookieName]);
-        SetRefreshCookie(result.RefreshToken, result.RefreshTokenExpiresAt);
-        return Ok(ToResponse(result));
+        try
+        {
+            var result = await authService.Refresh(Request.Cookies[RefreshCookieName]);
+            SetRefreshCookie(result.RefreshToken, result.RefreshTokenExpiresAt);
+            return Ok(ToResponse(result));
+        }
+        catch (UnauthorizedException ex)
+        {
+            // Просроченную или отозванную cookie больше не отправляем.
+            // Возвращаем ответ здесь, а не бросаем исключение: глобальный обработчик очищает заголовки,
+            // и Set-Cookie на удаление потерялся бы.
+            DeleteRefreshCookie();
+            return Unauthorized(new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = ex.Message
+            });
+        }
     }
 
     /// <summary>
@@ -62,11 +80,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     public async Task<IActionResult> Logout()
     {
         await authService.Logout(Request.Cookies[RefreshCookieName]);
-        Response.Cookies.Delete(RefreshCookieName, new CookieOptions
-        {
-            Path = RefreshCookiePath,
-            Secure = Request.IsHttps
-        });
+        DeleteRefreshCookie();
         return NoContent();
     }
 
@@ -97,10 +111,21 @@ public class AuthController(IAuthService authService) : ControllerBase
         Response.Cookies.Append(RefreshCookieName, token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = Request.IsHttps,
-            SameSite = SameSiteMode.Lax,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
             Path = RefreshCookiePath,
             Expires = expiresAt
+        });
+
+    /// <summary>
+    /// Удаляет refresh-cookie. Параметры должны совпадать с теми, с которыми её ставили.
+    /// </summary>
+    private void DeleteRefreshCookie() =>
+        Response.Cookies.Delete(RefreshCookieName, new CookieOptions
+        {
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = RefreshCookiePath
         });
 
     /// <summary>

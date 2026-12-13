@@ -41,8 +41,4 @@ public class FakeEmployeeRepository : IEmployeeRepository
         var normalized = login.Trim().ToLowerInvariant();
         return Task.FromResult(Employees.FirstOrDefault(e => e.Login == normalized));
     }
-
-    /// <inheritdoc />
-    public Task<Employee?> GetByRefreshTokenHash(string refreshTokenHash) =>
-        Task.FromResult(Employees.FirstOrDefault(e => e.RefreshTokenHash == refreshTokenHash));
 }

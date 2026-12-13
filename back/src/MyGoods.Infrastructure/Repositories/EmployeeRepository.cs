@@ -18,8 +18,4 @@ public class EmployeeRepository(AppDbContext dbContext) : Repository<Employee>(d
         var normalized = login.Trim().ToLowerInvariant();
         return await Set.FirstOrDefaultAsync(e => e.Login == normalized);
     }
-
-    /// <inheritdoc />
-    public async Task<Employee?> GetByRefreshTokenHash(string refreshTokenHash) =>
-        await Set.FirstOrDefaultAsync(e => e.RefreshTokenHash == refreshTokenHash);
 }
