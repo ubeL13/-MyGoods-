@@ -25,6 +25,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             NotFoundException => (StatusCodes.Status404NotFound, "Не найдено"),
             ValidationException => (StatusCodes.Status400BadRequest, "Ошибка валидации"),
             ConflictException => (StatusCodes.Status409Conflict, "Конфликт"),
+            UnauthorizedException => (StatusCodes.Status401Unauthorized, "Нет доступа"),
             _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера")
         };
 

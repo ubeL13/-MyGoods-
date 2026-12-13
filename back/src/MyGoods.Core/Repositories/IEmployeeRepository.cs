@@ -12,4 +12,10 @@ public interface IEmployeeRepository : IRepository<Employee>
     /// </summary>
     /// <param name="login">Логин</param>
     Task<Employee?> GetByLogin(string login);
+
+    /// <summary>
+    /// Сотрудник по хешу refresh-токена или null (сессии нет, она отозвана или истекла).
+    /// </summary>
+    /// <param name="refreshTokenHash">Хеш refresh-токена</param>
+    Task<Employee?> GetByRefreshTokenHash(string refreshTokenHash);
 }
