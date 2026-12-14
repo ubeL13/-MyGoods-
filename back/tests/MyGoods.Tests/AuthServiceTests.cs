@@ -164,7 +164,8 @@ public class AuthServiceTests
     }
 
     /// <summary>
-    /// Повторный запрос со старым токеном в течение 30 секунд — это вкладка, а не кража: сессия продолжается.
+    /// Повторный запрос со старым токеном в течение 30 секунд — это вкладка, а не кража: сессия продолжается,
+    /// а новый токен продолжает цепочку (текущий отзывается и ссылается на новый).
     /// </summary>
     [Fact]
     public async Task Refresh_ReusedWithinGrace_IssuesNewToken()
@@ -175,6 +176,11 @@ public class AuthServiceTests
         var result = await _service.Refresh("refresh-1");
 
         Assert.Equal("refresh-3", result.RefreshToken);
+
+        var second = _refreshTokens.Tokens.Single(t => t.TokenHash == "hash:refresh-2");
+        var third = _refreshTokens.Tokens.Single(t => t.TokenHash == "hash:refresh-3");
+        Assert.NotNull(second.RevokedAt);
+        Assert.Equal(third.Id, second.ReplacedByTokenId);
     }
 
     /// <summary>

@@ -93,9 +93,13 @@ public class AuthService(
 
         if (token.RevokedAt != null)
         {
-            // В течение 30 секунд после ротации старый токен мог прийти из другой вкладки — это не кража
+            // В течение 30 секунд после ротации старый токен мог прийти из другой вкладки — это не кража.
+            // Новый токен продолжает цепочку: текущий токен тоже отзывается и ссылается на новый
             if (token.ReplacedByTokenId != null && now - token.RevokedAt.Value <= ReuseGrace)
-                return await IssueTokens(token.Employee, now);
+            {
+                var current = await refreshTokenRepository.GetById(token.ReplacedByTokenId.Value);
+                return await IssueTokens(token.Employee, now, current is { RevokedAt: null } ? current : null);
+            }
 
             // Старый токен использован повторно — возможно, его украли: отзываем все сессии сотрудника
             await refreshTokenRepository.RevokeAll(token.EmployeeId, now);

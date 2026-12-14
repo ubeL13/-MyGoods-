@@ -11,18 +11,6 @@ namespace MyGoods.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Employees_RefreshTokenHash",
-                table: "Employees");
-
-            migrationBuilder.DropColumn(
-                name: "RefreshTokenHash",
-                table: "Employees");
-
-            migrationBuilder.DropColumn(
-                name: "RefreshTokenExpiresAt",
-                table: "Employees");
-
             migrationBuilder.AddColumn<int>(
                 name: "FailedLoginCount",
                 table: "Employees",
@@ -84,24 +72,6 @@ namespace MyGoods.Infrastructure.Migrations
             migrationBuilder.DropColumn(
                 name: "LockoutUntil",
                 table: "Employees");
-
-            migrationBuilder.AddColumn<DateTime>(
-                name: "RefreshTokenExpiresAt",
-                table: "Employees",
-                type: "timestamp with time zone",
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "RefreshTokenHash",
-                table: "Employees",
-                type: "character varying(64)",
-                maxLength: 64,
-                nullable: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Employees_RefreshTokenHash",
-                table: "Employees",
-                column: "RefreshTokenHash");
         }
     }
 }

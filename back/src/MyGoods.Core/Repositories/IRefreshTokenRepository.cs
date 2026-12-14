@@ -14,6 +14,12 @@ public interface IRefreshTokenRepository
     Task<RefreshToken?> GetByHash(string tokenHash);
 
     /// <summary>
+    /// Токен по идентификатору или null.
+    /// </summary>
+    /// <param name="id">Идентификатор токена</param>
+    Task<RefreshToken?> GetById(Guid id);
+
+    /// <summary>
     /// Сохраняет новый токен.
     /// </summary>
     /// <param name="token">Токен</param>

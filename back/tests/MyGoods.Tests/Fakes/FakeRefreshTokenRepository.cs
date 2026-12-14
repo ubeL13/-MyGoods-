@@ -25,6 +25,10 @@ public class FakeRefreshTokenRepository(FakeEmployeeRepository employees) : IRef
     }
 
     /// <inheritdoc />
+    public Task<RefreshToken?> GetById(Guid id) =>
+        Task.FromResult(Tokens.FirstOrDefault(t => t.Id == id));
+
+    /// <inheritdoc />
     public Task Create(RefreshToken token)
     {
         if (token.Id == Guid.Empty)
