@@ -1,6 +1,7 @@
 using MyGoods.Core.Entities;
 using MyGoods.Core.Enums;
 using MyGoods.Dto.Customers;
+using MyGoods.Dto.Inventories;
 using MyGoods.Dto.Orders;
 using MyGoods.Dto.Products;
 using MyGoods.Dto.Supplies;
@@ -200,4 +201,47 @@ public static class MapperHelper
             writeOff.ReviewedAt,
             writeOff.RejectionReason
         );
+
+    /// <summary>
+    /// Инвентаризация → InventoryDto с позициями.
+    /// </summary>
+    public static InventoryDto ToDto(Inventory inventory) =>
+        new(
+            inventory.Id,
+            inventory.Number,
+            inventory.Status.ToString(),
+            inventory.CategoryId,
+            inventory.Category?.Name,
+            inventory.CreatedBy,
+            inventory.Comment,
+            inventory.CreatedAt,
+            inventory.CompletedAt,
+            inventory.Items.OrderBy(i => i.Product?.Sku).Select(ToDto).ToList());
+
+    /// <summary>
+    /// Позиция инвентаризации → InventoryItemDto. Резерв берётся из остатка товара.
+    /// </summary>
+    public static InventoryItemDto ToDto(InventoryItem item) =>
+        new(
+            item.ProductId,
+            item.Product?.Sku,
+            item.Product?.Name,
+            item.ExpectedQuantity,
+            item.Product?.RemainingProduct?.Reserved ?? 0,
+            item.ActualQuantity);
+
+    /// <summary>
+    /// Инвентаризация → строка списка: без позиций, только счётчики.
+    /// </summary>
+    public static InventoryListItemDto ToListItemDto(Inventory inventory) =>
+        new(
+            inventory.Id,
+            inventory.Number,
+            inventory.Status.ToString(),
+            inventory.CreatedBy,
+            inventory.CreatedAt,
+            inventory.CompletedAt,
+            inventory.Items.Count,
+            inventory.Items.Count(i => i.ActualQuantity != null),
+            inventory.Items.Count(i => i.ActualQuantity != null && i.ActualQuantity != i.ExpectedQuantity));
 }
