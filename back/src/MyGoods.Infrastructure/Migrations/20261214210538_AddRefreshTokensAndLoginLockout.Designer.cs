@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MyGoods.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261213185534_AddRefreshTokensAndLoginLockout")]
+    [Migration("20261214210538_AddRefreshTokensAndLoginLockout")]
     partial class AddRefreshTokensAndLoginLockout
     {
         /// <inheritdoc />

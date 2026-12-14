@@ -18,6 +18,10 @@ public class RefreshTokenRepository(AppDbContext dbContext) : IRefreshTokenRepos
             .FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
 
     /// <inheritdoc />
+    public async Task<RefreshToken?> GetById(Guid id) =>
+        await dbContext.RefreshTokens.FirstOrDefaultAsync(t => t.Id == id);
+
+    /// <inheritdoc />
     public async Task Create(RefreshToken token)
     {
         await dbContext.RefreshTokens.AddAsync(token);
