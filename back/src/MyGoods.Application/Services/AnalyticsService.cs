@@ -11,22 +11,27 @@ namespace MyGoods.Application.Services;
 /// <param name="analyticsRepository">Запросы аналитики</param>
 public class AnalyticsService(IAnalyticsRepository analyticsRepository) : IAnalyticsService
 {
+    private const int DefaultDays = 30;
+    private const int MaxDays = 92;
+
+    /// <inheritdoc />
     public async Task<MovementsDto> GetMovements(MovementsQueryDto query)
     {
-        if (query.DateFrom > query.DateTo)
-            throw new ValidationException("Начало периода не может быть позже конца.");
+        var to = query.DateTo ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var from = query.DateFrom ?? to.AddDays(-(DefaultDays - 1));
 
-        if (query.DateTo.DayNumber - query.DateFrom.DayNumber + 1 > 366)
-            throw new ValidationException("Период не больше 366 дней.");
+        if (from > to)
+            throw new ValidationException("Дата начала периода не может быть позже даты окончания.");
 
-        var received = (await analyticsRepository.GetReceivedByDay(query.DateFrom, query.DateTo)).ToDictionary(r => r.Date);
-        var shipped = (await analyticsRepository.GetShippedByDay(query.DateFrom, query.DateTo)).ToDictionary(s => s.Date);
-        var writtenOff = (await analyticsRepository.GetWrittenOffByDay(query.DateFrom, query.DateTo)).ToDictionary(w => w.Date);
+        if (to.DayNumber - from.DayNumber + 1 > MaxDays)
+            throw new ValidationException($"Период не может быть длиннее {MaxDays} дней.");
+
+        var received = (await analyticsRepository.GetReceivedByDay(from, to)).ToDictionary(r => r.Date);
+        var shipped = (await analyticsRepository.GetShippedByDay(from, to)).ToDictionary(s => s.Date);
+        var writtenOff = (await analyticsRepository.GetWrittenOffByDay(from, to)).ToDictionary(w => w.Date);
 
         var days = new List<DailyMovementDto>();
-        
-        // Проходим по каждому дню периода, чтобы заполнить пустые дни нулями
-        for (var day = query.DateFrom; day <= query.DateTo; day = day.AddDays(1))
+        for (var day = from; day <= to; day = day.AddDays(1))
         {
             var r = received.GetValueOrDefault(day);
             var s = shipped.GetValueOrDefault(day);
@@ -44,6 +49,6 @@ public class AnalyticsService(IAnalyticsRepository analyticsRepository) : IAnaly
             days.Sum(d => d.OrdersCount), days.Sum(d => d.ShippedQuantity),
             days.Sum(d => d.WriteOffsCount), days.Sum(d => d.WrittenOffQuantity));
 
-        return new MovementsDto(query.DateFrom, query.DateTo, days, totals);
+        return new MovementsDto(from, to, days, totals);
     }
 }

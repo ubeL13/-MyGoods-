@@ -10,9 +10,9 @@ namespace MyGoods.Api.Controllers;
 public class AnalyticsController(IAnalyticsService analyticsService) : ControllerBase
 {
     /// <summary>
-    /// Поставки, отправки заказов и списания по дням за период (по UTC).
+    /// Поставки, отправки заказов и списания по дням за период (дни по UTC).
+    /// Без параметров — последние 30 дней. Максимальный период — 92 дня.
     /// </summary>
-    /// <param name="query">Период: dateFrom, dateTo (например, ?dateFrom=2026-12-01&amp;dateTo=2026-12-09)</param>
     [HttpGet("movements")]
     [ProducesResponseType<MovementsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
