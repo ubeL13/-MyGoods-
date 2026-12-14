@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MyGoods.Api.Auth;
 using MyGoods.Dto;
 using MyGoods.Dto.Inventories;
 using MyGoods.Dto.Services;
@@ -10,6 +12,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="inventoryService">Сервис инвентаризации</param>
 [ApiController]
+[Authorize(Roles = "Admin,Storekeeper")]
 [Route("api/v1/inventories")]
 public class InventoriesController(IInventoryService inventoryService) : ControllerBase
 {
@@ -44,6 +47,8 @@ public class InventoriesController(IInventoryService inventoryService) : Control
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<InventoryDto>> Start(InventoryCreateDto dto)
     {
+        // Кто проводит — вошедший сотрудник, а не поле из запроса
+        dto.CreatedBy = CurrentEmployeeName();
         var inventory = await inventoryService.Start(dto);
         return CreatedAtAction(nameof(GetById), new { id = inventory.Id }, inventory);
     }
@@ -85,4 +90,12 @@ public class InventoriesController(IInventoryService inventoryService) : Control
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<InventoryDto>> Cancel(Guid id) =>
         Ok(await inventoryService.Cancel(id));
+
+    /// <summary>
+    /// Имя вошедшего сотрудника из токена: сначала полное имя, потом логин.
+    /// </summary>
+    private string CurrentEmployeeName() =>
+        User.FindFirst(JwtTokenService.NameClaim)?.Value
+        ?? User.FindFirst(JwtTokenService.LoginClaim)?.Value
+        ?? "Сотрудник";
 }

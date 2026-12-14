@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto.Analytics;
 using MyGoods.Dto.Services;
@@ -6,6 +7,7 @@ namespace MyGoods.Api.Controllers;
 
 /// <summary>Складская аналитика для дашборда администратора.</summary>
 [ApiController]
+[Authorize(Roles = "Admin")]
 [Route("api/v1/analytics/warehouse")]
 public class AnalyticsController(IAnalyticsService analyticsService) : ControllerBase
 {
