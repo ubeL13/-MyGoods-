@@ -137,15 +137,7 @@ public class ProductService(
         if (categories.All(c => c.Id != categoryId))
             throw new ValidationException($"Категория с id {categoryId} не существует.");
 
-        var result = new List<Guid> { categoryId };
-        // Обход в ширину: берём детей уже найденных категорий, пока новые не закончатся
-        for (var i = 0; i < result.Count; i++)
-        {
-            var parentId = result[i];
-            result.AddRange(categories.Where(c => c.ParentId == parentId).Select(c => c.Id));
-        }
-
-        return result;
+        return CategoryTreeHelper.WithDescendants(categories, categoryId);
     }
 
     /// <summary>
