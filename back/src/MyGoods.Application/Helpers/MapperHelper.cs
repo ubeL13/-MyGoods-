@@ -7,6 +7,7 @@ using MyGoods.Dto.Products;
 using MyGoods.Dto.Supplies;
 using MyGoods.Dto.Suppliers;
 using MyGoods.Dto.WriteOffs;
+using MyGoods.Dto.Employees;
 
 namespace MyGoods.Application.Helpers;
 
@@ -244,4 +245,17 @@ public static class MapperHelper
             inventory.Items.Count,
             inventory.Items.Count(i => i.ActualQuantity != null),
             inventory.Items.Count(i => i.ActualQuantity != null && i.ActualQuantity != i.ExpectedQuantity));
+    
+    /// <summary>
+    /// Сотрудник → EmployeeDto (без хеша пароля).
+    /// </summary>
+    public static EmployeeDto ToDto(Employee employee) =>
+        new(
+            employee.Id,
+            employee.Login,
+            employee.FullName,
+            employee.Role.ToString(),
+            employee.IsActive,
+            employee.CreatedAt,
+            employee.UpdatedAt);
 }
