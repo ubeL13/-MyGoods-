@@ -37,7 +37,7 @@ public class AuthServiceTests
 
         public string HashRefreshToken(string refreshToken) => $"hash:{refreshToken}";
 
-        public DateTime GetRefreshTokenExpiresAt() => new(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        public DateTime GetRefreshTokenExpiresAt() => DateTime.UtcNow.AddDays(7);
     }
 
     /// <summary>
