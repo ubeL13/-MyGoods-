@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto.Categories;
 using MyGoods.Dto.Services;
@@ -9,6 +10,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="categoryService">Сервис категорий</param>
 [ApiController]
+[Authorize]
 [Route("api/v1/categories")]
 public class CategoriesController(ICategoryService categoryService) : ControllerBase
 {
@@ -35,6 +37,7 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     /// </summary>
     /// <param name="dto">Данные формы категории</param>
     [HttpPost]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType<CategoryDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -50,6 +53,7 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     /// <param name="id">Идентификатор категории</param>
     /// <param name="dto">Данные формы категории</param>
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType<CategoryDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -62,6 +66,7 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     /// </summary>
     /// <param name="id">Идентификатор категории</param>
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]

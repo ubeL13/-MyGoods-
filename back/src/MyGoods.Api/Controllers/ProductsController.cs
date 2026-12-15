@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto;
 using MyGoods.Dto.Products;
@@ -10,6 +11,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="productService">Сервис товаров</param>
 [ApiController]
+[Authorize]
 [Route("api/v1/products")]
 public class ProductsController(IProductService productService) : ControllerBase
 {
@@ -38,6 +40,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     /// </summary>
     /// <param name="dto">Данные формы товара</param>
     [HttpPost]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType<ProductDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -53,6 +56,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     /// <param name="id">Идентификатор товара</param>
     /// <param name="dto">Данные формы товара</param>
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -66,6 +70,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     /// <param name="id">Идентификатор товара</param>
     /// <param name="dto">Новое значение признака «в продаже»</param>
     [HttpPatch("{id:guid}/active")]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -14,9 +14,9 @@ public class InventoryCreateDto
     public Guid? CategoryId { get; set; }
 
     /// <summary>
-    /// Кто проводит инвентаризацию (имя сотрудника).
+    /// Кто проводит инвентаризацию. Необязательно: сервер берёт имя из токена и игнорирует это поле.
+    /// Оставлено для обратной совместимости с фронтом.
     /// </summary>
-    [Required(ErrorMessage = "Укажите, кто проводит инвентаризацию.")]
     [MaxLength(200, ErrorMessage = "Имя не длиннее 200 символов.")]
     public string CreatedBy { get; set; } = string.Empty;
 

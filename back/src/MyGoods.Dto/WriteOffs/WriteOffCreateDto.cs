@@ -21,8 +21,10 @@ public class WriteOffCreateDto
     /// <summary>Комментарий (обязателен для причины Other).</summary>
     public string? Comment { get; set; }
 
-    /// <summary>Имя сотрудника, создавшего заявку.</summary>
-    [Required(ErrorMessage = "Укажите, кто оформляет заявку.")]
+    /// <summary>
+    /// Имя сотрудника. Необязательно: сервер берёт автора из токена и игнорирует это поле.
+    /// Оставлено для обратной совместимости с фронтом.
+    /// </summary>
     [MaxLength(200)]
     public string CreatedBy { get; set; } = string.Empty;
 }

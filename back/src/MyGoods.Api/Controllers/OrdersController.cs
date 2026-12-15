@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyGoods.Dto;
 using MyGoods.Dto.Orders;
@@ -10,6 +11,7 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="orderService">Сервис заказов</param>
 [ApiController]
+[Authorize]
 [Route("api/v1/orders")]
 public class OrdersController(IOrderService orderService) : ControllerBase
 {
@@ -39,6 +41,7 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     /// </summary>
     /// <param name="dto">Данные заказа</param>
     [HttpPost]
+    [Authorize(Roles = "Admin,Manager")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -67,6 +70,7 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     /// </summary>
     /// <param name="id">Идентификатор заказа</param>
     [HttpPost("{id:guid}/cancel")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task<ActionResult<OrderDto>> Cancel(Guid id) => Ok(await orderService.Cancel(id));
 
     /// <summary>
