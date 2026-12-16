@@ -64,7 +64,8 @@ public class EmployeeActiveDto
     /// <summary>
     /// False — заблокировать (войти нельзя), true — разблокировать.
     /// </summary>
-    public bool IsActive { get; set; }
+    [Required(ErrorMessage = "Поле isActive обязательно.")]
+    public bool? IsActive { get; set; }
 }
 
 /// <summary>

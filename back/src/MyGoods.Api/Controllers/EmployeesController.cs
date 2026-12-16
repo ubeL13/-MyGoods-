@@ -78,7 +78,7 @@ public class EmployeesController(IEmployeeService employeeService) : ControllerB
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<EmployeeDto>> SetActive(Guid id, EmployeeActiveDto dto) =>
-        Ok(await employeeService.SetActive(id, dto.IsActive, CurrentEmployeeId));
+        Ok(await employeeService.SetActive(id, dto.IsActive!.Value, CurrentEmployeeId));
 
     /// <summary>
     /// Задаёт сотруднику новый пароль.
