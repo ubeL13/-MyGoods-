@@ -89,7 +89,7 @@ export function LoginPage() {
               autoCapitalize="none"
               spellCheck={false}
               autoFocus
-              maxLength={64}
+              maxLength={50}
             />
           </Form.Item>
 
@@ -98,7 +98,7 @@ export function LoginPage() {
             name="password"
             rules={[{ required: true, message: 'Укажите пароль' }]}
           >
-            <Input.Password autoComplete="current-password" maxLength={128} />
+            <Input.Password autoComplete="current-password" maxLength={200} />
           </Form.Item>
 
           <Button type="primary" htmlType="submit" block loading={isSubmitting}>

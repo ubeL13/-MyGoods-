@@ -13,7 +13,6 @@ import styles from './startInventoryModal.module.css'
 
 type TStartInventoryFormValues = {
   categoryId: string
-  createdBy: string
   comment?: string
 }
 
@@ -45,7 +44,6 @@ export function StartInventoryModal({
     try {
       const inventory = await startInventory({
         categoryId: values.categoryId,
-        createdBy: values.createdBy.trim(),
         comment: values.comment?.trim() || null,
       })
       onStarted(inventory)
@@ -67,9 +65,9 @@ export function StartInventoryModal({
       onCancel={onCancel}
     >
       <Typography.Paragraph type="secondary">
-        В инвентаризацию попадут товары в продаже из выбранной категории и всех
-        её подкатегорий с текущим остатком по учёту. Остатки изменятся только
-        после завершения.
+        В инвентаризацию попадут все товары выбранной категории и её
+        подкатегорий, в том числе снятые с продажи, с текущим остатком по учёту.
+        Сам пересчёт остатки не меняет.
       </Typography.Paragraph>
 
       {(error ?? categoriesError) && (
@@ -84,7 +82,6 @@ export function StartInventoryModal({
       <Form<TStartInventoryFormValues>
         form={form}
         layout="vertical"
-        initialValues={{ createdBy: '' }}
         onFinish={handleFinish}
         disabled={isSubmitting}
       >
@@ -104,17 +101,6 @@ export function StartInventoryModal({
               isCategoriesLoading ? 'Загрузка…' : 'Категорий пока нет'
             }
           />
-        </Form.Item>
-
-        <Form.Item<TStartInventoryFormValues>
-          label="Кто проводит"
-          name="createdBy"
-          rules={[
-            { required: true, whitespace: true, message: 'Укажите имя' },
-            { max: 100, message: 'Не длиннее 100 символов' },
-          ]}
-        >
-          <Input placeholder="Имя кладовщика" />
         </Form.Item>
 
         <Form.Item<TStartInventoryFormValues>

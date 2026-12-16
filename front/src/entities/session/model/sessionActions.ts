@@ -1,3 +1,5 @@
+import { isTemporaryError } from '@/shared/lib'
+
 import * as authApi from '../api/auth.service'
 
 import type { TLoginValues, TSessionUser } from './session.types'
@@ -11,6 +13,10 @@ import {
 /** Обновляем токен заранее, за минуту до истечения */
 const REFRESH_AHEAD_MS = 60 * 1000
 const MIN_REFRESH_DELAY_MS = 5 * 1000
+/** Сервер временно недоступен — пробуем обновить сессию ещё раз */
+const REFRESH_RETRY_MS = 30 * 1000
+
+const COOKIE_LOCK_NAME = 'mygoods-auth-cookie'
 
 /** Сообщения между вкладками: выход в одной вкладке завершает сессию во всех */
 type TAuthBroadcast = { type: 'login' } | { type: 'logout' }
@@ -23,27 +29,76 @@ const channel =
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 let refreshInFlight: Promise<void> | undefined
 let isInitialized = false
+/** Растёт при каждом завершении сессии: по нему узнаём опоздавшие ответы */
+let sessionVersion = 0
 
-function scheduleRefresh() {
+/**
+ * Refresh-cookie одна на все вкладки, а refresh-токен одноразовый. Поэтому
+ * запросы, которые её меняют, выполняем по очереди во всём браузере: иначе
+ * ответы двух вкладок могут прийти не по порядку, в cookie останется старый
+ * токен, и сервер примет его за украденный и завершит все сессии.
+ */
+async function withCookieLock<TResult>(
+  action: () => Promise<TResult>,
+): Promise<TResult> {
+  // Вне https и localhost браузер не даёт Web Locks
+  if (!('locks' in navigator)) return action()
+
+  return await navigator.locks.request(COOKIE_LOCK_NAME, action)
+}
+
+function startRefreshTimer(delay: number) {
   clearTimeout(refreshTimer)
-
-  const access = getAccessToken()
-  if (!access) return
-
-  const delay = Math.max(
-    access.expiresAt - Date.now() - REFRESH_AHEAD_MS,
-    MIN_REFRESH_DELAY_MS,
-  )
   refreshTimer = setTimeout(() => {
     refreshSession().catch(() => {
-      // Сессию уже сбросили в refreshSession, гварды отправят на вход
+      // Ошибка уже обработана в runRefresh
     })
   }, delay)
 }
 
+function scheduleRefresh() {
+  const access = getAccessToken()
+  if (!access) return
+
+  startRefreshTimer(
+    Math.max(
+      access.expiresAt - Date.now() - REFRESH_AHEAD_MS,
+      MIN_REFRESH_DELAY_MS,
+    ),
+  )
+}
+
 function endSessionLocally() {
+  sessionVersion += 1
   clearTimeout(refreshTimer)
   resetSession()
+}
+
+async function runRefresh(): Promise<void> {
+  const version = sessionVersion
+
+  try {
+    const result = await withCookieLock(authApi.refresh)
+
+    // Пока ждали ответ, пользователь вышел — сессию не возвращаем
+    if (version !== sessionVersion) throw new Error('Сессия уже завершена.')
+
+    applyAuthResult(result)
+    scheduleRefresh()
+  } catch (error) {
+    if (version === sessionVersion) {
+      const isSignedIn = getSessionState().status === 'authenticated'
+
+      // Из-за обрыва сети или ошибки 5xx не разлогиниваем, а пробуем позже
+      if (isSignedIn && isTemporaryError(error)) {
+        startRefreshTimer(REFRESH_RETRY_MS)
+      } else {
+        endSessionLocally()
+      }
+    }
+
+    throw error
+  }
 }
 
 /**
@@ -52,25 +107,15 @@ function endSessionLocally() {
  * ждут один и тот же вызов, а не шлют пять refresh подряд.
  */
 export function refreshSession(): Promise<void> {
-  refreshInFlight ??= authApi
-    .refresh()
-    .then((result) => {
-      applyAuthResult(result)
-      scheduleRefresh()
-    })
-    .catch((error: unknown) => {
-      endSessionLocally()
-      throw error
-    })
-    .finally(() => {
-      refreshInFlight = undefined
-    })
+  refreshInFlight ??= runRefresh().finally(() => {
+    refreshInFlight = undefined
+  })
 
   return refreshInFlight
 }
 
 export async function login(values: TLoginValues): Promise<TSessionUser> {
-  const result = await authApi.login(values)
+  const result = await withCookieLock(() => authApi.login(values))
   applyAuthResult(result)
   scheduleRefresh()
   channel?.postMessage({ type: 'login' } satisfies TAuthBroadcast)
@@ -85,9 +130,10 @@ export async function logout(): Promise<void> {
   channel?.postMessage({ type: 'logout' } satisfies TAuthBroadcast)
 
   try {
-    await authApi.logout()
+    await withCookieLock(authApi.logout)
   } catch {
-    // Сеть недоступна — локально сессия уже завершена, cookie истечёт сама
+    // Сеть недоступна: вкладка уже закрыта для работы, но cookie осталась,
+    // и после перезагрузки страницы сессия может восстановиться
   }
 }
 

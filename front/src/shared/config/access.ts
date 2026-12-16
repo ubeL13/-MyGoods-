@@ -39,6 +39,8 @@ export const ROUTE_ACCESS = {
 
 /** Действия внутри страниц, которые доступны не всем, кто видит страницу */
 export const ACTION_ACCESS = {
+  /** Отменить заказ */
+  orderCancel: MANAGEMENT_ROLES,
   /** Принять поставку на склад */
   supplyReceive: WAREHOUSE_ROLES,
   /** Отменить поставку */

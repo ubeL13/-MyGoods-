@@ -37,7 +37,6 @@ export type TWriteOffCreateDto = {
   quantity: number
   reason: string
   comment: string | null
-  createdBy: string
 }
 
 export type TWriteOffRejectDto = {

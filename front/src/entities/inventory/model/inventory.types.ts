@@ -46,7 +46,6 @@ export type TInventoriesQuery = TPaginationParams & TInventoriesFilters
 export type TInventoryStartValues = {
   /** Категория: в инвентаризацию попадут её товары и товары подкатегорий */
   categoryId: string
-  createdBy: string
   comment: string | null
 }
 

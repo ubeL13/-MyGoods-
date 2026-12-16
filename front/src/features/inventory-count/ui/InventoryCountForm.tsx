@@ -35,6 +35,20 @@ const ROWS_FILTER_OPTIONS: { value: TRowsFilter; label: string }[] = [
   { value: 'diff', label: 'С расхождением' },
 ]
 
+function getCompleteDescription(shortage: number, surplus: number) {
+  if (shortage === 0 && surplus === 0)
+    return 'Расхождений нет, остатки не изменятся.'
+
+  return [
+    shortage > 0 &&
+      `На недостачу (${shortage} шт.) создадутся заявки на списание: остаток уменьшится, когда администратор их одобрит.`,
+    surplus > 0 && `Излишек (${surplus} шт.) сразу добавится к остаткам.`,
+    'Отменить это будет нельзя.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 function toCountedMap(inventory: TInventory) {
   return Object.fromEntries(
     inventory.items.map((item) => [item.productId, item.countedQuantity]),
@@ -154,7 +168,9 @@ export function InventoryCountForm({
       const updated = await completeInventory(inventory.id)
       onChanged(updated)
       message.success(
-        `Инвентаризация №${updated.number} завершена, остатки обновлены`,
+        stats.shortage > 0
+          ? `Инвентаризация №${updated.number} завершена, заявки на списание недостачи созданы`
+          : `Инвентаризация №${updated.number} завершена`,
       )
     } catch (error) {
       message.error(getApiErrorMessage(error))
@@ -284,8 +300,9 @@ export function InventoryCountForm({
           </Typography.Text>
           {belowReserve.length > 0 && (
             <Typography.Text type="warning">
-              У {belowReserve.length} поз. факт меньше резерва под заказы —
-              завершить не получится, пока не разберётесь с заказами.
+              У {belowReserve.length} поз. факт меньше резерва под заказы.
+              Завершить можно, но одобрить списание недостачи не получится, пока
+              не разберётесь с заказами.
             </Typography.Text>
           )}
         </Flex>
@@ -297,9 +314,9 @@ export function InventoryCountForm({
           <Popconfirm
             title="Завершить инвентаризацию?"
             description={
-              stats.diffCount > 0
-                ? `Остатки ${stats.diffCount} товаров станут равны факту. Отменить это будет нельзя.`
-                : 'Расхождений нет, остатки не изменятся.'
+              <div className={styles['inventory-count__confirm']}>
+                {getCompleteDescription(stats.shortage, stats.surplus)}
+              </div>
             }
             okText="Завершить"
             cancelText="Назад"

@@ -1,6 +1,8 @@
 import { Flex } from 'antd'
 
 import type { TOrder } from '@/entities/order'
+import { useHasRole } from '@/entities/session'
+import { ACTION_ACCESS } from '@/shared/config/access'
 
 import {
   CANCEL_ACTION,
@@ -20,7 +22,9 @@ export function OrderStatusActions({
   onChange,
 }: TOrderStatusActionsProps) {
   const nextAction = NEXT_STATUS_ACTION[order.status]
-  const canCancel = CANCELLABLE_STATUSES.includes(order.status)
+  const hasCancelAccess = useHasRole(ACTION_ACCESS.orderCancel)
+  const canCancel =
+    hasCancelAccess && CANCELLABLE_STATUSES.includes(order.status)
 
   if (!nextAction && !canCancel) return null
 
