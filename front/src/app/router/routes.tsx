@@ -7,6 +7,7 @@ import {
   CategoriesPageLazy,
   CustomerDetailPageLazy,
   CustomersPageLazy,
+  EmployeesPageLazy,
   InventoriesPageLazy,
   InventoryDetailPageLazy,
   LoginPageLazy,
@@ -145,6 +146,11 @@ export const router = createBrowserRouter([
                 ROUTE_SEGMENTS.analytics,
                 <AnalyticsPageLazy />,
                 ROUTE_ACCESS.analytics,
+              ),
+              adminPage(
+                ROUTE_SEGMENTS.employees,
+                <EmployeesPageLazy />,
+                ROUTE_ACCESS.employees,
               ),
               adminPage(
                 ROUTE_SEGMENTS.suppliers,

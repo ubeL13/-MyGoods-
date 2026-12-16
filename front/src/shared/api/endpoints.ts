@@ -50,6 +50,12 @@ export const API_ENDPOINTS = {
   analytics: {
     movements: v1('/analytics/warehouse/movements'),
   },
+  employees: {
+    list: v1('/employees'),
+    byId: (employeeId: string) => v1(`/employees/${employeeId}`),
+    active: (employeeId: string) => v1(`/employees/${employeeId}/active`),
+    password: (employeeId: string) => v1(`/employees/${employeeId}/password`),
+  },
   customers: {
     list: v1('/customers'),
     byId: (customerId: string) => v1(`/customers/${customerId}`),

@@ -120,6 +120,12 @@ export const AnalyticsPageLazy = lazy(() =>
   })),
 )
 
+export const EmployeesPageLazy = lazy(() =>
+  import('@/pages/admin/employees').then((module) => ({
+    default: module.EmployeesPage,
+  })),
+)
+
 export const LoginPageLazy = lazy(() =>
   import('@/pages/login').then((module) => ({
     default: module.LoginPage,

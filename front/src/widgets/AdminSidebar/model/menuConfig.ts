@@ -94,4 +94,16 @@ export const ADMIN_MENU_GROUPS: TAdminMenuGroup[] = [
       },
     ],
   },
+  {
+    key: 'administration',
+    label: 'Администрирование',
+    items: [
+      {
+        key: 'employees',
+        label: 'Сотрудники',
+        path: APP_ROUTES.employees,
+        allowedRoles: ROUTE_ACCESS.employees,
+      },
+    ],
+  },
 ]
