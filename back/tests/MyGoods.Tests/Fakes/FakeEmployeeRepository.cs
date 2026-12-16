@@ -1,5 +1,6 @@
 using MyGoods.Core.Entities;
 using MyGoods.Core.Repositories;
+using MyGoods.Core.Enums;
 
 namespace MyGoods.Tests.Fakes;
 
@@ -41,4 +42,20 @@ public class FakeEmployeeRepository : IEmployeeRepository
         var normalized = login.Trim().ToLowerInvariant();
         return Task.FromResult(Employees.FirstOrDefault(e => e.Login == normalized));
     }
+    
+    /// <inheritdoc />
+    public Task<(List<Employee> Items, int Total)> Search(
+        string? search, EmployeeRole? role, bool? isActive, int page, int limit)
+    {
+        var found = Employees
+            .Where(e => role == null || e.Role == role)
+            .Where(e => isActive == null || e.IsActive == isActive)
+            .ToList();
+
+        return Task.FromResult((found.Skip((page - 1) * limit).Take(limit).ToList(), found.Count));
+    }
+
+    /// <inheritdoc />
+    public Task<int> CountActiveAdmins() =>
+        Task.FromResult(Employees.Count(e => e.IsActive && e.Role == EmployeeRole.Admin));
 }
