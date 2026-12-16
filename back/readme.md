@@ -141,6 +141,13 @@ dotnet run --project src/MyGoods.Api --launch-profile http
 | POST | `/api/v1/auth/refresh` | новый access по refresh-cookie, refresh ротируется |
 | POST | `/api/v1/auth/logout` | выход: отзывает refresh и удаляет cookie |
 | GET | `/api/v1/auth/me` | текущий сотрудник по access-токену |
+| GET | `/api/v1/analytics/warehouse/movements` | складская аналитика по дням: `dateFrom`, `dateTo` (YYYY-MM-DD, по UTC; по умолчанию последние 30 дней, максимум 92 дня) |
+| GET | `/api/v1/employees` | сотрудники: `search`, `role`, `isActive`, `page`, `limit`; только `Admin` |
+| GET | `/api/v1/employees/{id}` | карточка сотрудника; только `Admin` |
+| POST | `/api/v1/employees` | создать сотрудника: `login`, `fullName`, `role`, `password`; только `Admin` |
+| PUT | `/api/v1/employees/{id}` | изменить имя и роль; только `Admin` |
+| PATCH | `/api/v1/employees/{id}/active` | заблокировать/разблокировать (`{"isActive": false}`); только `Admin` |
+| POST | `/api/v1/employees/{id}/password` | сбросить пароль сотруднику; только `Admin` |
 
 ### Жизненный цикл заказа
 
@@ -209,6 +216,29 @@ Pending (Ожидает) → Approved (Одобрена)
 - В Development создаются тестовые учётки `admin`, `manager`, `storekeeper` (пароли — в user-secrets, см. шаг 2.1). В Production их нет.
 
 Ошибки возвращаются в формате ProblemDetails: `400` — неверные данные, `401` — нет доступа или плохой токен, `403` — не хватает роли, `404` — не найдено, `409` — конфликт (например, артикул занят), `429` — слишком много попыток входа, `500` — внутренняя ошибка.
+
+### Складская аналитика
+
+`GET /api/v1/analytics/warehouse/movements?dateFrom=2026-12-01&dateTo=2026-12-09` — движение товара по дням за период (дни по UTC). Доступно только `Admin`.
+
+- `dateFrom` / `dateTo` — `YYYY-MM-DD`; если не указаны — последние 30 дней; максимум 92 дня; `dateFrom > dateTo` или период больше 92 дней — `400`.
+- В ответе: `dateFrom`, `dateTo`, `totals` и `days` — все дни периода подряд, включая пустые (с нулями).
+- Приход считается по принятым поставкам (`Supply.ReceivedAt`, статус `Received`), количество — сумма фактически принятого.
+- Отправка — по `Order.ShippedAt` (статусы `Shipped` и `Delivered`), количество — сумма позиций.
+- Списание — по одобренным заявкам (`WriteOff.ReviewedAt`, статус `Approved`), количество — сумма.
+- Поля: `suppliesCount`, `receivedQuantity`, `ordersCount`, `shippedQuantity`, `writeOffsCount`, `writtenOffQuantity`.
+
+### Сотрудники
+
+`/api/v1/employees` — управление учётными записями. Все эндпоинты доступны только роли `Admin` (`401` без токена, `403` с токеном другой роли).
+
+- Список: `search` (логин или имя), `role` (`Admin`, `Manager`, `Storekeeper`), `isActive`, `page`, `limit`.
+- Создание: `login` (3–50 символов: латиница, цифры, `.`, `_`, `-`; хранится в нижнем регистре, уникален без учёта регистра — дубль `409`), `fullName`, `role`, `password` (от 8 символов).
+- Пароль хранится только хешем (`PasswordHasher`, PBKDF2 с солью), в ответах `passwordHash` никогда не возвращается.
+- Изменение: только `fullName` и `role`; снять роль администратора с последнего активного администратора нельзя — `409`.
+- Блокировка: `PATCH /{id}/active` с `{"isActive": false}`; нельзя заблокировать себя и последнего активного администратора — `409`.
+- Сброс пароля: `POST /{id}/password` с `{"password": "..."}` — дополнительно сбрасывает `FailedLoginCount` и `LockoutUntil`, а также отзывает все refresh-токены сотрудника; при блокировке refresh-токены тоже отзываются, чтобы старые сессии не оживали после разблокировки.
+- В Development создаются тестовые учётки `admin`, `manager`, `storekeeper` (пароли — в user-secrets, см. шаг 2.1).
 
 ## Тесты
 
