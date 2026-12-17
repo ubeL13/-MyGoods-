@@ -184,6 +184,19 @@ public class AuthServiceTests
     }
 
     /// <summary>
+    /// После выхода старый refresh-токен в 30-секундном окне не должен выдавать новую сессию.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_ReusedAfterLogoutWithinGrace_ThrowsUnauthorized()
+    {
+        await _service.Login(Credentials("petrov", Password));
+        await _service.Refresh("refresh-1"); // refresh-1 отозван, цепочка ведёт на refresh-2
+        await _service.Logout("refresh-2"); // выход отзывает последний токен цепочки
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-1"));
+    }
+
+    /// <summary>
     /// Повторное использование старого токена позже 30 секунд отзывает всю цепочку сотрудника.
     /// </summary>
     [Fact]
