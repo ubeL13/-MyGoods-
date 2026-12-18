@@ -63,7 +63,12 @@ function formatSummary({
     surplus > 0 && `излишек ${surplus} шт.`,
   ].filter(Boolean)
 
-  return `Товаров с расхождением: ${diffCount} (${parts.join(', ')}). Остатки приведены к факту.`
+  const results = [
+    shortage > 0 && 'На недостачу созданы заявки на списание.',
+    surplus > 0 && 'Излишек добавлен к остаткам.',
+  ].filter(Boolean)
+
+  return `Товаров с расхождением: ${diffCount} (${parts.join(', ')}). ${results.join(' ')}`
 }
 
 const resultColumns: TableColumnsType<TInventoryItem> = [

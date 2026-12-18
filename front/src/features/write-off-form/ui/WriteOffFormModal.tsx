@@ -18,12 +18,10 @@ type TWriteOffFormValues = {
   quantity: number
   reason?: TWriteOffReason
   comment?: string
-  createdBy: string
 }
 
 const INITIAL_VALUES: Partial<TWriteOffFormValues> = {
   quantity: 1,
-  createdBy: '',
 }
 
 type TWriteOffFormModalProps = {
@@ -52,7 +50,6 @@ export function WriteOffFormModal({
         quantity: values.quantity,
         reason: values.reason as TWriteOffReason,
         comment: values.comment?.trim() || null,
-        createdBy: values.createdBy.trim(),
       })
       onCreated(writeOff)
     } catch (submitError) {
@@ -173,17 +170,6 @@ export function WriteOffFormModal({
               reason === 'Other' ? 'Обязательно для «Другое»' : 'Необязательно'
             }
           />
-        </Form.Item>
-
-        <Form.Item<TWriteOffFormValues>
-          label="Кто оформил"
-          name="createdBy"
-          rules={[
-            { required: true, whitespace: true, message: 'Укажите имя' },
-            { max: 100, message: 'Не длиннее 100 символов' },
-          ]}
-        >
-          <Input placeholder="Имя кладовщика" />
         </Form.Item>
       </Form>
     </Modal>

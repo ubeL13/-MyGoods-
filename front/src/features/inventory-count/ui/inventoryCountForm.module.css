@@ -18,3 +18,7 @@
   display: block;
   margin-top: var(--spacing-sm);
 }
+
+.inventory-count__confirm {
+  max-width: 320px;
+}

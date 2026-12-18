@@ -33,5 +33,4 @@ export type TWriteOffCreateValues = {
   quantity: number
   reason: TWriteOffReason
   comment: string | null
-  createdBy: string
 }

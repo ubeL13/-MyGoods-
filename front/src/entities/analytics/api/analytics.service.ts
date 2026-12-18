@@ -1,18 +1,20 @@
+import { API_ENDPOINTS, apiClient } from '@/shared/api'
+
 import type {
   TMovementsQuery,
   TWarehouseMovements,
 } from '../model/analytics.types'
 
+import type { TWarehouseMovementsDto } from './analytics.dto'
 import { mapMovementsQuery, mapWarehouseMovementsDto } from './analytics.mapper'
-import { getWarehouseMovementsMock } from './analytics.mock'
-
-// TODO(15.2): заменить мок на apiClient.get(API_ENDPOINTS.analytics.movements),
-// когда бэкенд аналитики будет в develop.
 
 export async function getWarehouseMovements(
   query: TMovementsQuery,
 ): Promise<TWarehouseMovements> {
-  const data = await getWarehouseMovementsMock(mapMovementsQuery(query))
+  const { data } = await apiClient.get<TWarehouseMovementsDto>(
+    API_ENDPOINTS.analytics.movements,
+    { params: mapMovementsQuery(query) },
+  )
 
   return mapWarehouseMovementsDto(data)
 }

@@ -1,4 +1,4 @@
-import type { TPaginatedResponse } from '@/shared/api'
+import { API_ENDPOINTS, apiClient, type TPaginatedResponse } from '@/shared/api'
 
 import type {
   TInventoriesQuery,
@@ -8,27 +8,25 @@ import type {
   TInventoryStartValues,
 } from '../model/inventory.types'
 
+import type {
+  TInventoriesPageDto,
+  TInventoryCountDto,
+  TInventoryDto,
+  TInventoryStartDto,
+} from './inventory.dto'
 import {
   mapInventoriesPageDto,
   mapInventoriesQuery,
   mapInventoryDto,
 } from './inventory.mapper'
-import {
-  cancelInventoryMock,
-  completeInventoryMock,
-  getInventoriesMock,
-  getInventoryByIdMock,
-  saveInventoryCountMock,
-  startInventoryMock,
-} from './inventory.mock'
-
-// TODO(13.2): заменить моки на apiClient и API_ENDPOINTS.inventories,
-// когда бэкенд инвентаризации будет в develop.
 
 export async function getInventories(
   query: TInventoriesQuery,
 ): Promise<TPaginatedResponse<TInventoryListItem>> {
-  const data = await getInventoriesMock(mapInventoriesQuery(query))
+  const { data } = await apiClient.get<TInventoriesPageDto>(
+    API_ENDPOINTS.inventories.list,
+    { params: mapInventoriesQuery(query) },
+  )
 
   return mapInventoriesPageDto(data)
 }
@@ -36,7 +34,9 @@ export async function getInventories(
 export async function getInventoryById(
   inventoryId: string,
 ): Promise<TInventory> {
-  const data = await getInventoryByIdMock(inventoryId)
+  const { data } = await apiClient.get<TInventoryDto>(
+    API_ENDPOINTS.inventories.byId(inventoryId),
+  )
 
   return mapInventoryDto(data)
 }
@@ -44,7 +44,12 @@ export async function getInventoryById(
 export async function startInventory(
   values: TInventoryStartValues,
 ): Promise<TInventory> {
-  const data = await startInventoryMock(values)
+  const body: TInventoryStartDto = values
+
+  const { data } = await apiClient.post<TInventoryDto>(
+    API_ENDPOINTS.inventories.list,
+    body,
+  )
 
   return mapInventoryDto(data)
 }
@@ -53,7 +58,12 @@ export async function saveInventoryCount(
   inventoryId: string,
   values: TInventoryCountValues,
 ): Promise<TInventory> {
-  const data = await saveInventoryCountMock(inventoryId, values)
+  const body: TInventoryCountDto = values
+
+  const { data } = await apiClient.put<TInventoryDto>(
+    API_ENDPOINTS.inventories.items(inventoryId),
+    body,
+  )
 
   return mapInventoryDto(data)
 }
@@ -61,7 +71,9 @@ export async function saveInventoryCount(
 export async function completeInventory(
   inventoryId: string,
 ): Promise<TInventory> {
-  const data = await completeInventoryMock(inventoryId)
+  const { data } = await apiClient.post<TInventoryDto>(
+    API_ENDPOINTS.inventories.complete(inventoryId),
+  )
 
   return mapInventoryDto(data)
 }
@@ -69,7 +81,9 @@ export async function completeInventory(
 export async function cancelInventory(
   inventoryId: string,
 ): Promise<TInventory> {
-  const data = await cancelInventoryMock(inventoryId)
+  const { data } = await apiClient.post<TInventoryDto>(
+    API_ENDPOINTS.inventories.cancel(inventoryId),
+  )
 
   return mapInventoryDto(data)
 }
