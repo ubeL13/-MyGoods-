@@ -1,0 +1,23 @@
+.employees-page__header {
+  margin-bottom: var(--spacing-md);
+}
+
+.employees-page__title {
+  margin: 0;
+}
+
+.employees-page__filters {
+  margin-bottom: var(--spacing-md);
+}
+
+.employees-page__role {
+  width: 180px;
+}
+
+.employees-page__search {
+  max-width: 360px;
+}
+
+.employees-page__error {
+  margin-bottom: var(--spacing-md);
+}
