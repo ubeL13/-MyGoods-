@@ -37,7 +37,7 @@ public class AuthServiceTests
 
         public string HashRefreshToken(string refreshToken) => $"hash:{refreshToken}";
 
-        public DateTime GetRefreshTokenExpiresAt() => new(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+        public DateTime GetRefreshTokenExpiresAt() => DateTime.UtcNow.AddDays(7);
     }
 
     /// <summary>
@@ -181,6 +181,19 @@ public class AuthServiceTests
         var third = _refreshTokens.Tokens.Single(t => t.TokenHash == "hash:refresh-3");
         Assert.NotNull(second.RevokedAt);
         Assert.Equal(third.Id, second.ReplacedByTokenId);
+    }
+
+    /// <summary>
+    /// После выхода старый refresh-токен в 30-секундном окне не должен выдавать новую сессию.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_ReusedAfterLogoutWithinGrace_ThrowsUnauthorized()
+    {
+        await _service.Login(Credentials("petrov", Password));
+        await _service.Refresh("refresh-1"); // refresh-1 отозван, цепочка ведёт на refresh-2
+        await _service.Logout("refresh-2"); // выход отзывает последний токен цепочки
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() => _service.Refresh("refresh-1"));
     }
 
     /// <summary>

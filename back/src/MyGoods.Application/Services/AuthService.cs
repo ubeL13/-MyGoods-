@@ -97,8 +97,13 @@ public class AuthService(
             // Новый токен продолжает цепочку: текущий токен тоже отзывается и ссылается на новый
             if (token.ReplacedByTokenId != null && now - token.RevokedAt.Value <= ReuseGrace)
             {
-                var current = await refreshTokenRepository.GetById(token.ReplacedByTokenId.Value);
-                return await IssueTokens(token.Employee, now, current is { RevokedAt: null } ? current : null);
+                var current = await GetLastInChain(token);
+
+                // Последний токен цепочки отозван — был выход или отзыв всех сессий, продолжать нечего
+                if (current is not { RevokedAt: null })
+                    throw new UnauthorizedException(SessionExpired);
+
+                return await IssueTokens(token.Employee, now, current);
             }
 
             // Старый токен использован повторно — возможно, его украли: отзываем все сессии сотрудника
@@ -121,6 +126,19 @@ public class AuthService(
 
         token.RevokedAt = DateTime.UtcNow;
         await refreshTokenRepository.Update(token);
+    }
+
+    /// <summary>
+    /// Находит последний токен цепочки: идёт по ссылкам на замену, пока они есть.
+    /// </summary>
+    /// <param name="token">Токен, с которого начинается поиск</param>
+    private async Task<RefreshToken?> GetLastInChain(RefreshToken token)
+    {
+        var current = token;
+        while (current?.ReplacedByTokenId != null)
+            current = await refreshTokenRepository.GetById(current.ReplacedByTokenId.Value);
+
+        return current;
     }
 
     /// <summary>
