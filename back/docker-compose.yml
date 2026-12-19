@@ -5,11 +5,16 @@ services:
     environment:
       POSTGRES_DB: mygoods
       POSTGRES_USER: mygoods
-      POSTGRES_PASSWORD: mygoods
+      # Пароли — в back/.env (образец: back/.env.example), в репозитории их нет
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в back/.env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Задайте APP_DB_PASSWORD в back/.env}
     ports:
-      - "5432:5432"
+      # Только с этого компьютера: из локальной сети база недоступна
+      - "127.0.0.1:5432:5432"
     volumes:
       - mygoods-pgdata:/var/lib/postgresql/data
+      # При первом создании базы заводит пользователя mygoods_app для API
+      - ./db/init:/docker-entrypoint-initdb.d:ro
 
 volumes:
   mygoods-pgdata:

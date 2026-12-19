@@ -31,13 +31,49 @@ dotnet tool install --global dotnet-ef --version 9.0.20
 
 ### 1. Запустить базу данных
 
+Пароли базы в репозитории не хранятся. Один раз скопируйте образец и впишите в `back/.env` два своих пароля (файл в git не попадает):
+
+```bash
+cp .env.example .env
+```
+
 Запустить Docker Desktop и дождаться статуса «Engine running», затем:
 
 ```bash
 docker compose up -d
 ```
 
-Поднимется контейнер `mygoods-postgres` с PostgreSQL 16 на порту `5432` (база, логин и пароль — `mygoods`). Данные хранятся в volume `mygoods-pgdata` и не пропадают при перезапуске.
+Поднимется контейнер `mygoods-postgres` с PostgreSQL 16 на порту `5432`. Порт открыт только для этого компьютера (`127.0.0.1`), из локальной сети база недоступна. Данные хранятся в volume `mygoods-pgdata` и не пропадают при перезапуске.
+
+В базе два пользователя:
+
+| Пользователь | Пароль в `.env` | Для чего | Права |
+| --- | --- | --- | --- |
+| `mygoods` | `POSTGRES_PASSWORD` | миграции (`dotnet ef`) | владелец базы |
+| `mygoods_app` | `APP_DB_PASSWORD` | работа API | только чтение и изменение строк, таблицы создавать и удалять не может |
+
+Пользователя `mygoods_app` создаёт скрипт `db/init/01-app-user.sh` при первом запуске базы.
+
+**База уже была создана раньше** (до появления `.env`): Docker не применит новые пароли к существующей базе. Выполните один раз:
+
+```bash
+docker compose up -d
+docker compose exec postgres sh -c 'psql -U mygoods -d mygoods -c "ALTER ROLE mygoods PASSWORD '"'"'$POSTGRES_PASSWORD'"'"'"'
+docker compose exec postgres sh /docker-entrypoint-initdb.d/01-app-user.sh
+```
+
+Первая команда пересоздаст контейнер с паролями из `.env`, данные сохранятся. Вторая задаст владельцу пароль из `.env`, третья создаст `mygoods_app`. Если локальные данные не нужны, проще пересоздать базу: `docker compose down -v`, затем `docker compose up -d` и шаг 2.
+
+### 1.1. Строки подключения (user-secrets)
+
+API подключается под `mygoods_app`, а `dotnet ef` — под владельцем. Подставьте пароли из `back/.env`:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=mygoods;Username=mygoods_app;Password=<APP_DB_PASSWORD>" --project src/MyGoods.Api
+dotnet user-secrets set "ConnectionStrings:MigrationsConnection" "Host=localhost;Port=5432;Database=mygoods;Username=mygoods;Password=<POSTGRES_PASSWORD>" --project src/MyGoods.Api
+```
+
+Вне разработки (стенд, сервер) те же значения задаются переменными окружения `ConnectionStrings__DefaultConnection` и `ConnectionStrings__MigrationsConnection`.
 
 ### 2. Создать таблицы (применить миграции)
 
@@ -90,7 +126,7 @@ dotnet run --project src/MyGoods.Api --launch-profile http
 | --- | --- |
 | API | http://localhost:8080 |
 | Swagger | http://localhost:8080/swagger |
-| PostgreSQL | `localhost:5432`, база/логин/пароль `mygoods` |
+| PostgreSQL | `localhost:5432` (только с этого компьютера), база `mygoods`; пользователи и пароли — шаг 1 |
 | Фронтенд (разрешён в CORS) | http://localhost:5173 |
 
 ## Эндпоинты
@@ -288,6 +324,10 @@ dotnet ef database update --project src/MyGoods.Infrastructure --startup-project
 | `Failed to connect to 127.0.0.1:5432`, API отвечает 500 | Не запущен Docker Desktop или контейнер. Запустить Docker Desktop, затем `docker compose up -d` |
 | `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop не запущен — запустить и дождаться «Engine running» |
 | `relation "Products" does not exist` | Не применены миграции — шаг 2 |
+| `Не задана строка подключения ConnectionStrings:…` | Не заданы строки подключения — шаг 1.1 |
+| `password authentication failed for user "mygoods_app"` или `role "mygoods_app" does not exist` | База создана до появления `.env` — шаг 1, «База уже была создана раньше» |
+| `docker compose up`: `Задайте POSTGRES_PASSWORD в back/.env` | Нет файла `back/.env` — шаг 1 |
+| `permission denied for table …` при запуске API | Таблицу создали не миграцией владельца — повторить `docker compose exec postgres sh /docker-entrypoint-initdb.d/01-app-user.sh` |
 | `dotnet test` пишет «Тестовый запуск прерван», не найден `Microsoft.NETCore.App 9.0` | Не установлен .NET 9 — поставить .NET 9 SDK |
 | Сборка: «не удалось скопировать MyGoods.Api.exe ... файл используется другим процессом» | API уже запущен — остановить его (Shift+F5 в VS или Ctrl+C в терминале) |
 | `address already in use` / порт 8080 занят | Запущен второй экземпляр API или другая программа на 8080 — закрыть её |
