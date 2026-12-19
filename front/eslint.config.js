@@ -48,29 +48,28 @@ export default defineConfig([
     },
     settings: {
       'boundaries/include': ['src/**/*'],
+      // Без резолвера TypeScript плагин не находит .ts-файлы и пути @/…, и правило слоёв не срабатывает
+      'import/resolver': { typescript: { project: './tsconfig.app.json' } },
       'boundaries/dependency-nodes': ['import'],
       'boundaries/elements': [
-        { type: 'shared', pattern: 'src/shared', mode: 'folder' },
+        { type: 'shared', pattern: 'src/shared' },
         {
           type: 'entities',
           pattern: 'src/entities/*',
-          mode: 'folder',
           capture: ['entity'],
         },
         {
           type: 'features',
           pattern: 'src/features/*',
-          mode: 'folder',
           capture: ['feature'],
         },
-        { type: 'widgets', pattern: 'src/widgets', mode: 'folder' },
+        { type: 'widgets', pattern: 'src/widgets' },
         {
           type: 'pages',
           pattern: 'src/pages/*',
-          mode: 'folder',
           capture: ['page'],
         },
-        { type: 'app', pattern: 'src/app', mode: 'folder' },
+        { type: 'app', pattern: 'src/app' },
       ],
     },
     rules: {
@@ -81,78 +80,94 @@ export default defineConfig([
         'error',
         {
           default: 'disallow',
-          rules: [
+          policies: [
             {
-              from: { type: 'shared' },
-              allow: [{ to: { type: 'shared' } }],
+              from: { element: { type: 'shared' } },
+              allow: [{ to: { element: { type: 'shared' } } }],
             },
             {
               from: {
-                type: 'entities',
-                captured: { entity: '{{ from.captured.entity }}' },
+                element: {
+                  type: 'entities',
+                  captured: { entity: '{{ from.element.captured.entity }}' },
+                },
               },
               allow: [
-                { to: { type: 'shared' } },
+                { to: { element: { type: 'shared' } } },
                 {
                   to: {
-                    type: 'entities',
-                    captured: { entity: '{{ from.captured.entity }}' },
+                    element: {
+                      type: 'entities',
+                      captured: {
+                        entity: '{{ from.element.captured.entity }}',
+                      },
+                    },
                   },
                 },
               ],
             },
             {
               from: {
-                type: 'features',
-                captured: { feature: '{{ from.captured.feature }}' },
+                element: {
+                  type: 'features',
+                  captured: { feature: '{{ from.element.captured.feature }}' },
+                },
               },
               allow: [
-                { to: { type: 'entities' } },
-                { to: { type: 'shared' } },
+                { to: { element: { type: 'entities' } } },
+                { to: { element: { type: 'shared' } } },
                 {
                   to: {
-                    type: 'features',
-                    captured: { feature: '{{ from.captured.feature }}' },
+                    element: {
+                      type: 'features',
+                      captured: {
+                        feature: '{{ from.element.captured.feature }}',
+                      },
+                    },
                   },
                 },
               ],
             },
             {
-              from: { type: 'widgets' },
+              from: { element: { type: 'widgets' } },
               allow: [
-                { to: { type: 'features' } },
-                { to: { type: 'entities' } },
-                { to: { type: 'shared' } },
-                { to: { type: 'widgets' } },
+                { to: { element: { type: 'features' } } },
+                { to: { element: { type: 'entities' } } },
+                { to: { element: { type: 'shared' } } },
+                { to: { element: { type: 'widgets' } } },
               ],
             },
             {
               from: {
-                type: 'pages',
-                captured: { page: '{{ from.captured.page }}' },
+                element: {
+                  type: 'pages',
+                  captured: { page: '{{ from.element.captured.page }}' },
+                },
               },
               allow: [
-                { to: { type: 'widgets' } },
-                { to: { type: 'features' } },
-                { to: { type: 'entities' } },
-                { to: { type: 'shared' } },
+                { to: { element: { type: 'widgets' } } },
+                { to: { element: { type: 'features' } } },
+                { to: { element: { type: 'entities' } } },
+                { to: { element: { type: 'shared' } } },
                 {
                   to: {
-                    type: 'pages',
-                    captured: { page: '{{ from.captured.page }}' },
+                    element: {
+                      type: 'pages',
+                      captured: { page: '{{ from.element.captured.page }}' },
+                    },
                   },
                 },
               ],
             },
             {
-              from: { type: 'app' },
+              from: { element: { type: 'app' } },
               allow: [
-                { to: { type: 'pages' } },
-                { to: { type: 'widgets' } },
-                { to: { type: 'features' } },
-                { to: { type: 'entities' } },
-                { to: { type: 'shared' } },
-                { to: { type: 'app' } },
+                { to: { element: { type: 'pages' } } },
+                { to: { element: { type: 'widgets' } } },
+                { to: { element: { type: 'features' } } },
+                { to: { element: { type: 'entities' } } },
+                { to: { element: { type: 'shared' } } },
+                { to: { element: { type: 'app' } } },
               ],
             },
           ],
