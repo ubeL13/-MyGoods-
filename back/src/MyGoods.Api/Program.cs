@@ -1,7 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -15,6 +18,9 @@ using MyGoods.Infrastructure.Repositories;
 using MyGoods.Application.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Не сообщаем в ответах, на каком сервере работает API (заголовок «Server: Kestrel»)
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // API работает под mygoods_app (только чтение и изменение строк), а миграции (dotnet ef) — под владельцем базы.
 // Обе строки с паролями — в user-secrets или переменных окружения ConnectionStrings__… (см. back/readme.md)
@@ -62,6 +68,37 @@ builder.Services
             RoleClaimType = JwtTokenService.RoleClaim,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+
+        // Токен живёт 15 минут, но блокировка и смена роли должны действовать сразу:
+        // на каждый запрос сверяем сотрудника из токена с базой
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var services = context.HttpContext.RequestServices;
+                var id = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                var role = context.Principal?.FindFirst(JwtTokenService.RoleClaim)?.Value;
+
+                var employee = Guid.TryParse(id, out var employeeId)
+                    ? await services.GetRequiredService<IEmployeeRepository>().Read(employeeId)
+                    : null;
+
+                var reason = employee switch
+                {
+                    null => "сотрудник не найден",
+                    { IsActive: false } => "сотрудник заблокирован",
+                    _ when employee.Role.ToString() != role => "роль изменилась после выдачи токена",
+                    _ => null
+                };
+
+                if (reason == null)
+                    return;
+
+                services.GetRequiredService<SecurityLog>()
+                    .Write(context.HttpContext, "token_rejected", target: employee?.Login ?? id, details: reason, level: LogLevel.Warning);
+                context.Fail(reason);
+            }
+        };
     });
 builder.Services.AddAuthorization(options =>
 {
@@ -71,6 +108,28 @@ builder.Services.AddAuthorization(options =>
         .Build();
 });
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuthorizationProblemDetailsHandler>();
+builder.Services.AddSingleton<SecurityLog>();
+
+// Ограничение частоты запросов к входу с одного IP: блокировка после 5 неудачных попыток
+// защищает одну учётную запись, а лимит не даёт перебирать пароли по многим логинам сразу
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimits.Login, context => RateLimits.PerIp(context, RateLimits.LoginPerMinute));
+    options.AddPolicy(RateLimits.Refresh, context => RateLimits.PerIp(context, RateLimits.RefreshPerMinute));
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.RequestServices.GetRequiredService<SecurityLog>()
+            .Write(context.HttpContext, "rate_limited", level: LogLevel.Warning);
+
+        context.HttpContext.Response.Headers.RetryAfter = "60";
+        await context.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Слишком много запросов. Попробуйте через минуту."
+        }, cancellationToken);
+    };
+});
 
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
@@ -151,6 +210,32 @@ var app = builder.Build();
 if (jwtKeyMissing)
     app.Logger.LogWarning("Jwt:SigningKey не задан — используется временный ключ, токены перестанут действовать после перезапуска (см. README).");
 
+// Защитные заголовки на каждый ответ, в том числе на ошибки (OnStarting — после обработчика исключений,
+// который очищает заголовки ответа)
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY";
+        headers["Referrer-Policy"] = "no-referrer";
+
+        // API отдаёт только JSON: ему не нужны ни скрипты, ни встраивание. Swagger UI — страница со скриптами,
+        // поэтому для него (только в разработке) политика не задаётся
+        if (!context.Request.Path.StartsWithSegments("/swagger"))
+        {
+            headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+            // Ответы с токенами и данными склада не кешируются браузером и прокси
+            headers.CacheControl = "no-store";
+        }
+
+        return Task.CompletedTask;
+    });
+
+    await next();
+});
+
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -198,6 +283,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

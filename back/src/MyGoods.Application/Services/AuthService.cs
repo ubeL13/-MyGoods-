@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using MyGoods.Application.Exceptions;
 using MyGoods.Application.Helpers;
 using MyGoods.Core.Entities;
@@ -14,10 +15,12 @@ namespace MyGoods.Application.Services;
 /// <param name="employeeRepository">Репозиторий сотрудников</param>
 /// <param name="refreshTokenRepository">Репозиторий refresh-токенов</param>
 /// <param name="tokenService">Выпуск токенов</param>
+/// <param name="logger">Логгер для журнала безопасности (в тестах не нужен)</param>
 public class AuthService(
     IEmployeeRepository employeeRepository,
     IRefreshTokenRepository refreshTokenRepository,
-    ITokenService tokenService) : IAuthService
+    ITokenService tokenService,
+    ILogger<AuthService>? logger = null) : IAuthService
 {
     /// <summary>
     /// Один и тот же ответ на неверный логин и пароль — не подсказываем, что именно не так.
@@ -108,6 +111,9 @@ public class AuthService(
 
             // Старый токен использован повторно — возможно, его украли: отзываем все сессии сотрудника
             await refreshTokenRepository.RevokeAll(token.EmployeeId, now);
+            logger?.LogWarning(
+                "Security {Event}: employee={EmployeeId} — старый refresh-токен использован повторно, все сессии сотрудника отозваны",
+                "refresh_reuse_detected", token.EmployeeId);
             throw new UnauthorizedException(SessionExpired);
         }
 
