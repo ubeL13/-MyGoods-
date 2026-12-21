@@ -106,7 +106,7 @@ git branch -d us-01-05-catalog-table
 ## 4. Что нельзя коммитить
 
 - Пароли, токены, строки подключения к реальным базам. Для этого есть `.env` (он в `.gitignore`) и `.env.example` с пустыми значениями.
-- Исключение: учебный пароль локальной базы из `docker-compose.yml` можно хранить в `appsettings.Development.json` — эта база есть только у разработчика на компьютере.
+- Пароли локальной базы тоже не коммитим: для Docker они в `back/.env`, для API — в user-secrets (см. [`back/readme.md`](back/readme.md)).
 
 ## 5. Как запустить проект
 
@@ -115,6 +115,7 @@ git branch -d us-01-05-catalog-table
 1. Бэкенд (из папки `back`):
 
    ```bash
+   # один раз: back/.env и строки подключения в user-secrets — см. back/readme.md, шаги 1 и 1.1
    docker compose up -d
    dotnet ef database update --project src/MyGoods.Infrastructure --startup-project src/MyGoods.Api
    dotnet run --project src/MyGoods.Api --launch-profile http

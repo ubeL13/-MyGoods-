@@ -17,6 +17,8 @@
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.20" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
+    <!-- Приходит через JwtBearer; 10.0.2 уязвима (CVE-2026-128145, отказ в обслуживании), закрепляем исправленную версию -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

@@ -16,8 +16,12 @@ using MyGoods.Application.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+// API работает под mygoods_app (только чтение и изменение строк), а миграции (dotnet ef) — под владельцем базы.
+// Обе строки с паролями — в user-secrets или переменных окружения ConnectionStrings__… (см. back/readme.md)
+var connectionName = EF.IsDesignTime ? "MigrationsConnection" : "DefaultConnection";
+var connectionString = builder.Configuration.GetConnectionString(connectionName)
+    ?? throw new InvalidOperationException(
+        $"Не задана строка подключения ConnectionStrings:{connectionName} (см. back/readme.md, шаг 2.1).");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
