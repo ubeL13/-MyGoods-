@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
 using MyGoods.Core.Enums;
 using MyGoods.Core.Repositories;
+using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
 
 namespace MyGoods.Infrastructure.Repositories;
@@ -41,6 +42,8 @@ public class OrderRepository(AppDbContext dbContext) : Repository<Order>(dbConte
 
             if (updated == 0)
                 failed.Add(item.ProductId);
+            else
+                await DbContext.AuditStock(item.ProductId, reserved: item.Quantity);
         }
 
         if (failed.Count > 0)
@@ -79,6 +82,8 @@ public class OrderRepository(AppDbContext dbContext) : Repository<Order>(dbConte
 
             if (updated == 0)
                 failed.Add(item.ProductId);
+            else
+                await DbContext.AuditStock(item.ProductId, quantity: -item.Quantity, reserved: -item.Quantity);
         }
 
         if (failed.Count > 0)
@@ -145,6 +150,8 @@ public class OrderRepository(AppDbContext dbContext) : Repository<Order>(dbConte
 
             if (updated == 0)
                 failed.Add(item.ProductId);
+            else
+                await DbContext.AuditStock(item.ProductId, reserved: -item.Quantity);
         }
 
         if (failed.Count > 0)

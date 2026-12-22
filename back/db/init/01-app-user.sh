@@ -42,4 +42,15 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE ON public."__EFMigrationsHistory" FROM mygoods_app;
   END IF;
 END $$;
+
+-- Журнал действий: приложение только читает и добавляет, исправить или удалить запись не может
+DO $$
+DECLARE journal text;
+BEGIN
+  FOREACH journal IN ARRAY ARRAY['AuditRecords', 'AuditBatches'] LOOP
+    IF to_regclass(format('public.%I', journal)) IS NOT NULL THEN
+      EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.%I FROM mygoods_app', journal);
+    END IF;
+  END LOOP;
+END $$;
 SQL

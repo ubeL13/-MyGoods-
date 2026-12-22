@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MyGoods.Api.Auth;
 using MyGoods.Application.Exceptions;
+using MyGoods.Core.Repositories;
 using MyGoods.Dto.Auth;
 using MyGoods.Dto.Services;
 
@@ -14,9 +15,11 @@ namespace MyGoods.Api.Controllers;
 /// </summary>
 /// <param name="authService">Сервис входа</param>
 /// <param name="securityLog">Журнал событий безопасности</param>
+/// <param name="employeeRepository">Нужен, чтобы записать в журнал, к чьей учётке подбирают пароль</param>
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(IAuthService authService, SecurityLog securityLog) : ControllerBase
+public class AuthController(
+    IAuthService authService, SecurityLog securityLog, IEmployeeRepository employeeRepository) : ControllerBase
 {
     private const string RefreshCookieName = "mygoods_refresh";
 
@@ -47,16 +50,17 @@ public class AuthController(IAuthService authService, SecurityLog securityLog) :
         }
         catch (UnauthorizedException ex)
         {
-            securityLog.Write(HttpContext, "login_failed", details: ex.Message, level: LogLevel.Warning, user: dto.Login);
+            await WriteLoginRejected("login_failed", dto.Login, ex.Message);
             throw;
         }
         catch (TooManyRequestsException ex)
         {
-            securityLog.Write(HttpContext, "login_locked_out", details: ex.Message, level: LogLevel.Warning, user: dto.Login);
+            await WriteLoginRejected("login_locked_out", dto.Login, ex.Message);
             throw;
         }
 
-        securityLog.Write(HttpContext, "login_succeeded", details: result.User.Role, user: result.User.Login);
+        await securityLog.WriteToJournal(HttpContext, "login_succeeded", result.User.Id, rejected: false,
+            details: result.User.Role, user: result.User.Login, actorId: result.User.Id, actorRole: result.User.Role);
         SetRefreshCookie(result.RefreshToken, result.RefreshTokenExpiresAt);
         return Ok(ToResponse(result));
     }
@@ -82,7 +86,7 @@ public class AuthController(IAuthService authService, SecurityLog securityLog) :
         {
             // Без cookie — обычный первый заход на страницу, в журнал не пишем
             if (Request.Cookies.ContainsKey(RefreshCookieName))
-                securityLog.Write(HttpContext, "refresh_rejected", details: ex.Message, level: LogLevel.Warning);
+                await securityLog.WriteToJournal(HttpContext, "refresh_rejected", details: ex.Message);
 
             // Просроченную или отозванную cookie больше не отправляем.
             // Возвращаем ответ здесь, а не бросаем исключение: глобальный обработчик очищает заголовки,
@@ -129,6 +133,16 @@ public class AuthController(IAuthService authService, SecurityLog securityLog) :
             User.FindFirst(JwtTokenService.LoginClaim)?.Value ?? string.Empty,
             User.FindFirst(JwtTokenService.NameClaim)?.Value ?? string.Empty,
             User.FindFirst(JwtTokenService.RoleClaim)?.Value ?? string.Empty));
+    }
+
+    /// <summary>
+    /// Неудачный вход. Введённый логин не пишем: в это поле по ошибке вводят пароль или почту.
+    /// </summary>
+    private async Task WriteLoginRejected(string eventName, string login, string reason)
+    {
+        var employee = await employeeRepository.GetByLogin(login);
+        await securityLog.WriteToJournal(HttpContext, eventName, employee?.Id,
+            details: reason, user: employee?.Login ?? "неизвестный логин");
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
 using MyGoods.Core.Repositories;
+using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
 
 namespace MyGoods.Infrastructure.Repositories;
@@ -38,8 +40,17 @@ public class RefreshTokenRepository(AppDbContext dbContext) : IRefreshTokenRepos
     }
 
     /// <inheritdoc />
-    public async Task RevokeAll(Guid employeeId, DateTime revokedAt) =>
-        await dbContext.RefreshTokens
+    public async Task RevokeAll(Guid employeeId, DateTime revokedAt)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+
+        var revoked = await dbContext.RefreshTokens
             .Where(t => t.EmployeeId == employeeId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, revokedAt));
+
+        if (revoked > 0)
+            dbContext.AuditEvent("session.all_revoked", nameof(Employee), employeeId, new JsonObject { ["sessions"] = revoked });
+
+        await transaction.CommitAsync();
+    }
 }
