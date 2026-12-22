@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MyGoods.Api.Auth;
+using MyGoods.Core.Enums;
 using MyGoods.Dto;
 using MyGoods.Dto.Orders;
 using MyGoods.Dto.Services;
@@ -10,10 +12,11 @@ namespace MyGoods.Api.Controllers;
 /// Заказы покупателей.
 /// </summary>
 /// <param name="orderService">Сервис заказов</param>
+/// <param name="securityLog">Журнал событий безопасности</param>
 [ApiController]
 [Authorize]
 [Route("api/v1/orders")]
-public class OrdersController(IOrderService orderService) : ControllerBase
+public class OrdersController(IOrderService orderService, SecurityLog securityLog) : ControllerBase
 {
     /// <summary>
     /// Список заказов: фильтр по статусу, поиск по номеру, имени или телефону покупателя, пагинация. Новые сверху.
@@ -62,8 +65,24 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<OrderDto>> ChangeStatus(Guid id, OrderStatusChangeDto dto) =>
-        Ok(await orderService.ChangeStatus(id, dto));
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<OrderDto>> ChangeStatus(Guid id, OrderStatusChangeDto dto)
+    {
+        // Отменить заказ можно только админу и менеджеру — так же, как через POST /cancel.
+        // Иначе кладовщик обошёл бы запрет на отмену, сменив статус напрямую
+        if (dto.Status == nameof(OrderStatus.Cancelled) && !User.IsInRole("Admin") && !User.IsInRole("Manager"))
+        {
+            securityLog.Write(HttpContext, "access_denied", target: id.ToString(),
+                details: "отмена заказа через смену статуса", level: LogLevel.Warning);
+            return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Отменить заказ может только администратор или менеджер."
+            });
+        }
+
+        return Ok(await orderService.ChangeStatus(id, dto));
+    }
     
     /// <summary>
     /// Отменяет заказ. Возвращает 409, если заказ уже отправлен или доставлен.

@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MyGoods.Api.Auth;
 using MyGoods.Application.Exceptions;
 using MyGoods.Dto.Auth;
@@ -12,9 +13,10 @@ namespace MyGoods.Api.Controllers;
 /// Вход сотрудников в систему. Access-токен приходит в теле, refresh-токен — в httpOnly-cookie.
 /// </summary>
 /// <param name="authService">Сервис входа</param>
+/// <param name="securityLog">Журнал событий безопасности</param>
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, SecurityLog securityLog) : ControllerBase
 {
     private const string RefreshCookieName = "mygoods_refresh";
 
@@ -26,17 +28,35 @@ public class AuthController(IAuthService authService) : ControllerBase
     /// refresh-токен кладётся в httpOnly-cookie.
     /// Неверный логин, пароль или заблокированная учётная запись — 401 с одним и тем же текстом.
     /// Пять неудачных попыток подряд — 429, вход заблокирован на 5 минут.
+    /// Больше 10 попыток в минуту с одного IP — тоже 429.
     /// </summary>
     /// <param name="dto">Логин и пароль</param>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.Login)]
     [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
-        var result = await authService.Login(dto);
+        AuthResultDto result;
+        try
+        {
+            result = await authService.Login(dto);
+        }
+        catch (UnauthorizedException ex)
+        {
+            securityLog.Write(HttpContext, "login_failed", details: ex.Message, level: LogLevel.Warning, user: dto.Login);
+            throw;
+        }
+        catch (TooManyRequestsException ex)
+        {
+            securityLog.Write(HttpContext, "login_locked_out", details: ex.Message, level: LogLevel.Warning, user: dto.Login);
+            throw;
+        }
+
+        securityLog.Write(HttpContext, "login_succeeded", details: result.User.Role, user: result.User.Login);
         SetRefreshCookie(result.RefreshToken, result.RefreshTokenExpiresAt);
         return Ok(ToResponse(result));
     }
@@ -47,6 +67,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.Refresh)]
     [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponseDto>> Refresh()
@@ -59,6 +80,10 @@ public class AuthController(IAuthService authService) : ControllerBase
         }
         catch (UnauthorizedException ex)
         {
+            // Без cookie — обычный первый заход на страницу, в журнал не пишем
+            if (Request.Cookies.ContainsKey(RefreshCookieName))
+                securityLog.Write(HttpContext, "refresh_rejected", details: ex.Message, level: LogLevel.Warning);
+
             // Просроченную или отозванную cookie больше не отправляем.
             // Возвращаем ответ здесь, а не бросаем исключение: глобальный обработчик очищает заголовки,
             // и Set-Cookie на удаление потерялся бы.
@@ -80,6 +105,8 @@ public class AuthController(IAuthService authService) : ControllerBase
     public async Task<IActionResult> Logout()
     {
         await authService.Logout(Request.Cookies[RefreshCookieName]);
+        if (Request.Cookies.ContainsKey(RefreshCookieName))
+            securityLog.Write(HttpContext, "logout");
         DeleteRefreshCookie();
         return NoContent();
     }
