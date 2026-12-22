@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
 using MyGoods.Core.Enums;
 using MyGoods.Core.Repositories;
+using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
 
 namespace MyGoods.Infrastructure.Repositories;
@@ -90,6 +91,8 @@ public class SupplyRepository(AppDbContext dbContext) : Repository<Supply>(dbCon
             if (updated == 0)
                 await DbContext.RemainingProducts.AddAsync(
                     new RemainingProduct { ProductId = item.ProductId, Quantity = received });
+            else
+                await DbContext.AuditStock(item.ProductId, quantity: received);
         }
 
         // Сохраняем статус, дату приёмки и принятое количество по позициям

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
+using MyGoods.Infrastructure.Auditing;
 
 namespace MyGoods.Infrastructure.Data;
 
@@ -9,6 +10,21 @@ namespace MyGoods.Infrastructure.Data;
 /// </summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    /// <summary>
+    /// Действия, которые попадут в журнал при подтверждении текущей транзакции.
+    /// </summary>
+    public AuditBuffer Audit { get; } = new();
+
+    /// <summary>
+    /// Журнал действий.
+    /// </summary>
+    public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
+
+    /// <summary>
+    /// Подписанные пакеты журнала.
+    /// </summary>
+    public DbSet<AuditBatch> AuditBatches => Set<AuditBatch>();
+
     /// <summary>
     /// Категории товаров.
     /// </summary>
@@ -374,6 +390,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 t.HasCheckConstraint("CK_InventoryItems_Expected", "\"ExpectedQuantity\" >= 0");
                 t.HasCheckConstraint("CK_InventoryItems_Actual", "\"ActualQuantity\" IS NULL OR \"ActualQuantity\" >= 0");
             });
+        });
+
+        modelBuilder.Entity<AuditRecord>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            // Номер выдаёт журнал, а не база: последовательность PostgreSQL оставляет пропуски
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.ActorRole).HasMaxLength(20);
+            entity.Property(r => r.RequestId).HasMaxLength(100);
+            entity.Property(r => r.Action).HasMaxLength(60);
+            entity.Property(r => r.EntityType).HasMaxLength(60);
+            entity.Property(r => r.Result).HasMaxLength(20);
+            entity.Property(r => r.PrevHash).HasMaxLength(64);
+            entity.Property(r => r.Hash).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<AuditBatch>(entity =>
+        {
+            entity.HasKey(b => b.Number);
+            entity.Property(b => b.Number).ValueGeneratedNever();
+            entity.Property(b => b.LastHash).HasMaxLength(64);
+            entity.Property(b => b.PrevMac).HasMaxLength(64);
+            entity.Property(b => b.Mac).HasMaxLength(64);
         });
     }
 }

@@ -72,8 +72,8 @@ public class OrdersController(IOrderService orderService, SecurityLog securityLo
         // Иначе кладовщик обошёл бы запрет на отмену, сменив статус напрямую
         if (dto.Status == nameof(OrderStatus.Cancelled) && !User.IsInRole("Admin") && !User.IsInRole("Manager"))
         {
-            securityLog.Write(HttpContext, "access_denied", target: id.ToString(),
-                details: "отмена заказа через смену статуса", level: LogLevel.Warning);
+            await securityLog.WriteToJournal(HttpContext, "access_denied", target: id.ToString(),
+                details: "отмена заказа через смену статуса");
             return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
             {
                 Status = StatusCodes.Status403Forbidden,

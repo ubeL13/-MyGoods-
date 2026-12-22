@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
 using MyGoods.Core.Enums;
 using MyGoods.Core.Repositories;
+using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
 
 namespace MyGoods.Infrastructure.Repositories;
@@ -82,6 +83,8 @@ public class WriteOffRepository(AppDbContext dbContext) : Repository<WriteOff>(d
             return WriteOffApproveResult.NotEnoughStock;
         }
 
+        await DbContext.AuditStock(writeOff.ProductId, quantity: -quantity);
+
         await transaction.CommitAsync();
         return WriteOffApproveResult.Approved;
     }
@@ -120,6 +123,9 @@ public class WriteOffRepository(AppDbContext dbContext) : Repository<WriteOff>(d
                 .SetProperty(x => x.Status, status)
                 .SetProperty(x => x.ReviewedAt, reviewedAt)
                 .SetProperty(x => x.RejectionReason, rejectionReason));
+
+        if (updated == 1)
+            DbContext.AuditStatus(typeof(WriteOff), writeOff.Id, WriteOffStatus.Pending, status);
 
         return updated == 1;
     }

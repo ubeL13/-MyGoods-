@@ -31,8 +31,8 @@ public class AuthorizationProblemDetailsHandler : IAuthorizationMiddlewareResult
 
         if (authorizeResult.Forbidden)
         {
-            context.RequestServices.GetRequiredService<SecurityLog>()
-                .Write(context, "access_denied", details: $"{context.Request.Method}, нет нужной роли", level: LogLevel.Warning);
+            await context.RequestServices.GetRequiredService<SecurityLog>()
+                .WriteToJournal(context, "access_denied", details: $"{context.Request.Method}, нет нужной роли");
 
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new ProblemDetails

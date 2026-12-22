@@ -8,11 +8,13 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MyGoods.Api.Auditing;
 using MyGoods.Api.Auth;
 using MyGoods.Api.Middleware;
 using MyGoods.Application.Services;
 using MyGoods.Core.Repositories;
 using MyGoods.Dto.Services;
+using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
 using MyGoods.Infrastructure.Repositories;
 using MyGoods.Application.Helpers;
@@ -29,8 +31,20 @@ var connectionString = builder.Configuration.GetConnectionString(connectionName)
     ?? throw new InvalidOperationException(
         $"Не задана строка подключения ConnectionStrings:{connectionName} (см. back/readme.md, шаг 2.1).");
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(connectionString));
+// Журнал действий: перехватчик пишет запись в той же транзакции, что и само изменение (см. back/readme.md, «Журнал действий»)
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton(builder.Configuration.GetSection("Audit").Get<AuditOptions>() ?? new AuditOptions());
+builder.Services.AddSingleton<AuditSignal>();
+builder.Services.AddSingleton<AuditKeyFile>();
+builder.Services.AddSingleton<IAuditActor, HttpAuditActor>();
+builder.Services.AddScoped<AuditInterceptor>();
+builder.Services.AddScoped<AuditSigner>();
+builder.Services.AddScoped<AuditVerifier>();
+builder.Services.AddHostedService<AuditSigningWorker>();
+
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
+    options.UseNpgsql(connectionString)
+        .AddInterceptors(services.GetRequiredService<AuditInterceptor>()));
 
 // JWT: ключ подписи — секрет, задаётся через user-secrets или переменную окружения Jwt__SigningKey (см. README).
 // В разработке без ключа API всё равно запускается со случайным ключом (токены живут до перезапуска),
@@ -94,8 +108,8 @@ builder.Services
                 if (reason == null)
                     return;
 
-                services.GetRequiredService<SecurityLog>()
-                    .Write(context.HttpContext, "token_rejected", target: employee?.Login ?? id, details: reason, level: LogLevel.Warning);
+                await services.GetRequiredService<SecurityLog>()
+                    .WriteToJournal(context.HttpContext, "token_rejected", employee?.Id, target: employee?.Login ?? id, details: reason);
                 context.Fail(reason);
             }
         };
@@ -205,7 +219,21 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// Команды журнала выводят только свой результат, без технических логов
+if (args is ["audit", ..])
+    builder.Logging.ClearProviders();
+
 var app = builder.Build();
+
+// Команды журнала: dotnet run --project src/MyGoods.Api -- audit verify. Сам API при этом не запускается
+if (args is ["audit", ..])
+{
+    Environment.ExitCode = await AuditCommand.Run(app.Services, args[1..]);
+    return;
+}
+
+if (!EF.IsDesignTime && !app.Environment.IsDevelopment() && !app.Services.GetRequiredService<AuditKeyFile>().Exists)
+    throw new InvalidOperationException("Не создан ключ журнала действий: выполните команду audit init (см. back/readme.md).");
 
 if (jwtKeyMissing)
     app.Logger.LogWarning("Jwt:SigningKey не задан — используется временный ключ, токены перестанут действовать после перезапуска (см. README).");
@@ -235,6 +263,9 @@ app.Use(async (context, next) =>
 
     await next();
 });
+
+// Снаружи обработчика ошибок: здесь уже виден итоговый код ответа
+app.UseMiddleware<RejectedRequestMiddleware>();
 
 app.UseExceptionHandler();
 

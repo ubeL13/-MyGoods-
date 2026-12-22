@@ -1,4 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
+using MyGoods.Infrastructure.Auditing;
+using MyGoods.Infrastructure.Data;
 
 namespace MyGoods.Api.Auth;
 
@@ -8,7 +10,8 @@ namespace MyGoods.Api.Auth;
 /// что случилось, кто (логин из токена), с какого IP, над кем и подробности.
 /// </summary>
 /// <param name="loggerFactory">Фабрика логгеров</param>
-public class SecurityLog(ILoggerFactory loggerFactory)
+/// <param name="scopeFactory">Нужен, чтобы писать событие отдельной транзакцией</param>
+public class SecurityLog(ILoggerFactory loggerFactory, IServiceScopeFactory scopeFactory)
 {
     /// <summary>
     /// Категория логов, по которой журнал можно отфильтровать или настроить уровень в appsettings.
@@ -43,6 +46,50 @@ public class SecurityLog(ILoggerFactory loggerFactory)
             Clean(target),
             context.Request.Path.Value,
             Clean(details));
+    }
+
+    /// <summary>
+    /// Записывает событие в консольный лог и в журнал действий (таблица AuditRecords).
+    /// В журнал идут только идентификаторы: без логина, IP и текста, который ввёл пользователь.
+    /// </summary>
+    /// <param name="context">Текущий запрос</param>
+    /// <param name="eventName">Имя события, например login_failed</param>
+    /// <param name="employeeId">Сотрудник, о котором событие, если он известен</param>
+    /// <param name="rejected">Действие отклонено</param>
+    /// <param name="target">Над кем действие — для консольного лога</param>
+    /// <param name="details">Подробности — для консольного лога</param>
+    /// <param name="user">Логин — для консольного лога</param>
+    /// <param name="actorId">Кто действовал, если в запросе ещё нет токена (успешный вход)</param>
+    /// <param name="actorRole">Его роль</param>
+    public async Task WriteToJournal(
+        HttpContext context,
+        string eventName,
+        Guid? employeeId = null,
+        bool rejected = true,
+        string? target = null,
+        string? details = null,
+        string? user = null,
+        Guid? actorId = null,
+        string? actorRole = null)
+    {
+        Write(context, eventName, target, details, rejected ? LogLevel.Warning : LogLevel.Information, user);
+
+        // Отдельный контекст: в контексте запроса могли остаться несохранённые изменения
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var auditEvent = new AuditEvent
+        {
+            Action = $"security.{eventName}",
+            EntityType = employeeId == null ? null : "Employee",
+            EntityId = employeeId,
+            Result = rejected ? "rejected" : "ok",
+            ActorId = actorId,
+            ActorRole = actorRole
+        };
+        // Шаблон маршрута, а не адрес: в адресе может оказаться введённый текст
+        if (context.GetEndpoint() is RouteEndpoint endpoint)
+            auditEvent.Details["route"] = $"{context.Request.Method} {endpoint.RoutePattern.RawText}";
+
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().WriteAuditEvent(auditEvent);
     }
 
     /// <summary>

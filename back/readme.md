@@ -102,6 +102,16 @@ dotnet user-secrets set "Seed:StorekeeperPassword" "<пароль>" --project sr
 
 Если `Jwt:SigningKey` не задан, в Development API запустится со случайным ключом и предупреждением — токены перестанут действовать после перезапуска. В Production без ключа запуск запрещён.
 
+### 2.2. Ключ журнала действий
+
+Один раз на каждую базу, после миграций:
+
+```bash
+dotnet run --project src/MyGoods.Api --launch-profile http -- audit init --out "$HOME/mygoods-audit-key.txt"
+```
+
+Файл из `--out` — начальный ключ для проверки. Храните его вне репозитория. Без ключа API в Development работает, но записи только хешируются, без подписи; в Production запуск запрещён. Если базу пересоздали, повторите команду с `--force` и новым именем файла.
+
 ### 3. Запустить API
 
 **Visual Studio:** открыть `back/MyGoods.sln` → выбрать проект `MyGoods.Api` и профиль `http` → F5. Браузер сам откроет Swagger.
@@ -252,10 +262,31 @@ Pending (Ожидает) → Approved (Одобрена)
   - списания — оформлять и смотреть `Admin`/`Storekeeper`, одобрять `Admin`;
   - инвентаризация — `Admin`/`Storekeeper`; аналитика и сотрудники — `Admin`.
 - В Development создаются тестовые учётки `admin`, `manager`, `storekeeper` (пароли — в user-secrets, см. шаг 2.1). В Production их нет.
-- Журнал безопасности — категория логов `MyGoods.Security`, строка на событие: `Security <событие>: user=… ip=… target=… path=…`. События: `login_succeeded`, `login_failed`, `login_locked_out`, `rate_limited`, `refresh_rejected`, `refresh_reuse_detected` (старый refresh-токен использован повторно — все сессии отозваны), `logout`, `token_rejected`, `access_denied`, `employee_created`, `employee_role_changed`, `employee_blocked`, `employee_unblocked`, `employee_password_changed`.
+- Журнал безопасности — категория логов `MyGoods.Security`, строка на событие: `Security <событие>: user=… ip=… target=… path=…`. События: `login_succeeded`, `login_failed`, `login_locked_out`, `rate_limited`, `refresh_rejected`, `refresh_reuse_detected` (старый refresh-токен использован повторно — все сессии отозваны), `logout`, `token_rejected`, `access_denied`, `employee_created`, `employee_role_changed`, `employee_blocked`, `employee_unblocked`, `employee_password_changed`. Введённый при неудачном входе логин не пишется, если такого сотрудника нет: в это поле по ошибке вводят пароль или почту.
 - Ответы API идут с заголовками `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`; заголовка `Server` нет.
 
 Ошибки возвращаются в формате ProblemDetails: `400` — неверные данные, `401` — нет доступа или плохой токен, `403` — не хватает роли, `404` — не найдено, `409` — конфликт (например, артикул занят), `429` — слишком много попыток входа или запросов с одного IP, `500` — внутренняя ошибка.
+
+### Журнал действий
+
+Каждое изменение данных, вход, выход и отказ в доступе попадают в таблицу `AuditRecords`. Просмотры не пишутся.
+
+- **Запись в той же транзакции.** `AuditInterceptor` добавляет записи последним шагом перед `COMMIT`. Если журнал недоступен, изменение не сохранится.
+- **Изменения через `ExecuteUpdate`** EF не отслеживает: репозиторий сообщает о них сам — `AuditStock`, `AuditStatus` или `AuditEvent` внутри транзакции. Новый `ExecuteUpdate` без такого вызова в журнал не попадёт.
+- **Цепочка хешей.** `Hash = SHA-256(PrevHash + поля записи)`, номера идут без пропусков.
+- **Пакеты.** Пакет закрывается на 100 записях или через 10 секунд после первой (`Audit:BatchSize`, `Audit:BatchSeconds`) и подписывается HMAC-SHA256 в таблице `AuditBatches`.
+- **Смена ключа.** После каждого пакета ключ заменяется на `HMAC(ключ, "mygoods-audit-next-key-v1")`, прежний затирается. Текущий ключ лежит в `~/.mygoods/audit-key.json` (`Audit:KeyFile`). Подписывать должен один экземпляр API.
+- **Чувствительные данные.** Значения пишутся только для полей из белого списка `AuditCatalog`. У остальных (пароль, ФИО, телефон, почта, адрес, комментарии) — только факт «изменено». Новое поле скрыто, пока его не добавят в список.
+- **Права.** `mygoods_app` может только читать и добавлять строки в обе таблицы.
+
+Команды (из папки `back`):
+
+```bash
+dotnet run --project src/MyGoods.Api --launch-profile http -- audit show --last 20
+dotnet run --project src/MyGoods.Api --launch-profile http -- audit verify --key-file "$HOME/mygoods-audit-key.txt"
+```
+
+`verify` завершается с кодом `0`, если журнал цел, и `1`, если нарушен. Журнал не видит правок, сделанных прямо в базе в обход API. Тот, кто захватил сам сервер, сможет подделывать новые записи, но не прошлые подписанные пакеты.
 
 ### Складская аналитика
 
@@ -327,6 +358,8 @@ dotnet ef database update --project src/MyGoods.Infrastructure --startup-project
 | --- | --- |
 | `Failed to connect to 127.0.0.1:5432`, API отвечает 500 | Не запущен Docker Desktop или контейнер. Запустить Docker Desktop, затем `docker compose up -d` |
 | `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop не запущен — запустить и дождаться «Engine running» |
+| `relation "AuditRecords" does not exist`, изменения отвечают 500 | Не применена миграция журнала — шаг 2 |
+| `Журнал действий не подписан: … ключ от другой базы` | Базу пересоздали, а ключ остался — шаг 2.2 с `--force` |
 | `relation "Products" does not exist` | Не применены миграции — шаг 2 |
 | `Не задана строка подключения ConnectionStrings:…` | Не заданы строки подключения — шаг 1.1 |
 | `password authentication failed for user "mygoods_app"` или `role "mygoods_app" does not exist` | База создана до появления `.env` — шаг 1, «База уже была создана раньше» |

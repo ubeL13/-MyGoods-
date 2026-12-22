@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
 using MyGoods.Core.Enums;
 using MyGoods.Core.Repositories;
+using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
 
 namespace MyGoods.Infrastructure.Repositories;
@@ -112,6 +113,7 @@ public class InventoryRepository(AppDbContext dbContext) : Repository<Inventory>
             return false;
         }
 
+        DbContext.AuditStatus(typeof(Inventory), inventory.Id, InventoryStatus.InProgress, inventory.Status);
         await transaction.CommitAsync();
         return true;
     }
