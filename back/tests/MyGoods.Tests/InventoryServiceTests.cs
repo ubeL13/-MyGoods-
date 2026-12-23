@@ -106,6 +106,20 @@ public class InventoryServiceTests
     }
 
     /// <summary>
+    /// Два запроса одновременно прошли проверку, но в базе успел сохраниться другой, — ConflictException,
+    /// и лишняя инвентаризация не появляется.
+    /// </summary>
+    [Fact]
+    public async Task Start_AnotherStartedInParallel_ThrowsConflict()
+    {
+        _inventories.StartedInParallel = true;
+
+        await Assert.ThrowsAsync<ConflictException>(() => _service.Start(ForCategory(_jackets)));
+
+        Assert.Empty(_inventories.Inventories);
+    }
+
+    /// <summary>
     /// Пустая или несуществующая категория — ValidationException, инвентаризация не создаётся.
     /// </summary>
     [Fact]

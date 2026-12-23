@@ -26,6 +26,12 @@ public class FakeInventoryRepository(FakeProductRepository products) : IInventor
     /// </summary>
     public bool AlreadyFinishedInDb { get; set; }
 
+    /// <summary>
+    /// Имитирует параллельный запрос: HasInProgress ещё никого не видит, но другая инвентаризация
+    /// сохранилась первой, и уникальный индекс в базе отклоняет вторую.
+    /// </summary>
+    public bool StartedInParallel { get; set; }
+
     /// <inheritdoc />
     public Task<Inventory> Create(Inventory entity)
     {
@@ -40,7 +46,7 @@ public class FakeInventoryRepository(FakeProductRepository products) : IInventor
     /// <inheritdoc />
     public async Task<bool> TryStart(Inventory inventory)
     {
-        if (await HasInProgress())
+        if (StartedInParallel || await HasInProgress())
             return false;
 
         await Create(inventory);
