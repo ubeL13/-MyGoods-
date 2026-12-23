@@ -39,7 +39,8 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'S
 DO $$
 BEGIN
   IF to_regclass('public."__EFMigrationsHistory"') IS NOT NULL THEN
-    REVOKE INSERT, UPDATE, DELETE ON public."__EFMigrationsHistory" FROM mygoods_app;
+    REVOKE ALL PRIVILEGES ON TABLE public."__EFMigrationsHistory" FROM mygoods_app;
+    GRANT SELECT ON TABLE public."__EFMigrationsHistory" TO mygoods_app;
   END IF;
 END $$;
 
@@ -49,7 +50,8 @@ DECLARE journal text;
 BEGIN
   FOREACH journal IN ARRAY ARRAY['AuditRecords', 'AuditBatches'] LOOP
     IF to_regclass(format('public.%I', journal)) IS NOT NULL THEN
-      EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.%I FROM mygoods_app', journal);
+      EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM mygoods_app', journal);
+      EXECUTE format('GRANT SELECT, INSERT ON TABLE public.%I TO mygoods_app', journal);
     END IF;
   END LOOP;
 END $$;
