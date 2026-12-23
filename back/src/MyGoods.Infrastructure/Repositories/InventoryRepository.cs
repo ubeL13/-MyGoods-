@@ -4,6 +4,7 @@ using MyGoods.Core.Enums;
 using MyGoods.Core.Repositories;
 using MyGoods.Infrastructure.Auditing;
 using MyGoods.Infrastructure.Data;
+using Npgsql;
 
 namespace MyGoods.Infrastructure.Repositories;
 
@@ -51,6 +52,21 @@ public class InventoryRepository(AppDbContext dbContext) : Repository<Inventory>
     /// <inheritdoc />
     public async Task<bool> HasInProgress() =>
         await Set.AnyAsync(i => i.Status == InventoryStatus.InProgress);
+
+    /// <inheritdoc />
+    public async Task<bool> TryStart(Inventory inventory)
+    {
+        try
+        {
+            await Create(inventory);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+                                                  { ConstraintName: AppDbContext.OnlyOneInventoryInProgress })
+        {
+            return false;
+        }
+    }
 
     /// <inheritdoc />
     public async Task<List<Product>> GetProductsWithStock(List<Guid> categoryIds) =>

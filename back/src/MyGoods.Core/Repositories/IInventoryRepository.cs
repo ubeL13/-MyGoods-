@@ -23,6 +23,14 @@ public interface IInventoryRepository : IRepository<Inventory>
     Task<bool> HasInProgress();
 
     /// <summary>
+    /// Сохраняет новую инвентаризацию, если другая ещё не идёт. В отличие от HasInProgress
+    /// защищает и от двух одновременных запросов: решает уникальный индекс в базе.
+    /// </summary>
+    /// <param name="inventory">Инвентаризация со статусом «Идёт пересчёт»</param>
+    /// <returns>True — начата; false — другая уже идёт, ничего не сохранено</returns>
+    Task<bool> TryStart(Inventory inventory);
+
+    /// <summary>
     /// Товары указанных категорий вместе с остатками.
     /// </summary>
     /// <param name="categoryIds">Категории</param>
