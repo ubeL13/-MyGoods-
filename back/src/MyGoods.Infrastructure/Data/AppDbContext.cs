@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MyGoods.Core.Entities;
+using MyGoods.Core.Enums;
 using MyGoods.Infrastructure.Auditing;
 
 namespace MyGoods.Infrastructure.Data;
@@ -10,6 +11,11 @@ namespace MyGoods.Infrastructure.Data;
 /// </summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    /// <summary>
+    /// Индекс, который не даёт начать вторую инвентаризацию, пока идёт первая.
+    /// </summary>
+    public const string OnlyOneInventoryInProgress = "IX_Inventories_OnlyOneInProgress";
+
     /// <summary>
     /// Действия, которые попадут в журнал при подтверждении текущей транзакции.
     /// </summary>
@@ -351,6 +357,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             
             // Индекс для быстрого поиска активной инвентаризации по категории
             entity.HasIndex(i => new { i.CategoryId, i.Status });
+
+            // Активной может быть только одна инвентаризация: проверку в сервисе два одновременных
+            // запроса проходят оба, а индекс пропустит только один
+            entity.HasIndex(i => i.Status)
+                .IsUnique()
+                .HasFilter($"\"Status\" = {(int)InventoryStatus.InProgress}")
+                .HasDatabaseName(OnlyOneInventoryInProgress);
 
             // Нельзя удалить категорию, если по ней была инвентаризация
             entity.HasOne(i => i.Category)

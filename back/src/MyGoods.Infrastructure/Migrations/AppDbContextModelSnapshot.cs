@@ -261,6 +261,11 @@ namespace MyGoods.Infrastructure.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
+                    b.HasIndex("Status")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Inventories_OnlyOneInProgress")
+                        .HasFilter("\"Status\" = 1");
+
                     b.HasIndex("CategoryId", "Status");
 
                     b.ToTable("Inventories");

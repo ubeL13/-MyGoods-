@@ -38,6 +38,16 @@ public class FakeInventoryRepository(FakeProductRepository products) : IInventor
     }
 
     /// <inheritdoc />
+    public async Task<bool> TryStart(Inventory inventory)
+    {
+        if (await HasInProgress())
+            return false;
+
+        await Create(inventory);
+        return true;
+    }
+
+    /// <inheritdoc />
     public Task<List<Inventory>> Read() => Task.FromResult(Inventories.ToList());
 
     /// <inheritdoc />

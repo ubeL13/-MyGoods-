@@ -18,6 +18,8 @@ public class InventoryService(
     IInventoryRepository inventoryRepository,
     IRepository<Category> categoryRepository) : IInventoryService
 {
+    private const string AlreadyInProgress = "Уже идёт инвентаризация — завершите или отмените её.";
+
     /// <inheritdoc />
     public async Task<PagedResult<InventoryListItemDto>> GetList(InventoryQueryDto query)
     {
@@ -46,7 +48,7 @@ public class InventoryService(
             throw new ValidationException("Укажите, кто проводит инвентаризацию.");
 
         if (await inventoryRepository.HasInProgress())
-            throw new ConflictException("Уже идёт инвентаризация — завершите или отмените её.");
+            throw new ConflictException(AlreadyInProgress);
 
         var products = await inventoryRepository.GetProductsWithStock(
             CategoryTreeHelper.WithDescendants(categories, category.Id));
@@ -75,7 +77,9 @@ public class InventoryService(
                 ExpectedQuantity = product.RemainingProduct?.Quantity ?? 0
             });
 
-        await inventoryRepository.Create(inventory);
+        // Проверка выше отвечает сразу, но два одновременных запроса пройдут её оба — второй остановит база
+        if (!await inventoryRepository.TryStart(inventory))
+            throw new ConflictException(AlreadyInProgress);
 
         inventory.Category = category;
         return MapperHelper.ToDto(inventory);
